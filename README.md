@@ -1,0 +1,91 @@
+# RaoZero
+
+训练 generals.io 1v1 超人类 bot 的个人项目。本文件记录稳定信息（目标、路线、决策、资料）。当前进度见 `PROGRESS.md`，协作规则见 `AGENTS.md`。
+
+## 目标
+
+- **最终目标**：训练出 generals.io 1v1 天梯 Rk1 的超人类 bot。
+- **参照**：Average Joe（strakam 第二版）峰值 121.9 星，同期其他玩家最高 107.9 星；最强两位人类约 106–109 星。
+- **里程碑**
+  - M1：监督学习（BC）bot 上线，约 60 星，打法像人。
+  - M2：BC + 强化学习自博弈，进入前 10 / 100 星以上。
+  - M3：Rk1。
+
+## 优先级
+
+1. 达到顶尖强度。
+2. 成本可控：兴趣项目、自费；多在工程和设计上下功夫省算力。分阶段花钱，每阶段设"继续/停止"判断点。
+3. 尽量像人类：开局锁定（前 11–13 回合按人类方式走）+ 人类数据预训练；其余风格在后期通过推理期规则、针对性微调处理。
+
+## 约束
+
+- 硬件：笔记本 RTX 5070 Ti Laptop（12GB VRAM，60–115W），16GB 内存，Windows 11 + WSL2。
+- 笔记本适合：BC、小地图/小模型 RL 实验、调试、上线推理（参考：AJ 在笔记本 CPU 上约 32ms/回合）。
+- 笔记本不适合：完整规模 RL（需租云 GPU）。
+- 训练环境统一用 WSL2 Ubuntu（JAX GPU 只支持 Linux/WSL；Triton 不支持原生 Windows）。
+
+## 技术路线（已定）
+
+1. **基础设施**：`strakam/AverageJoe`（JAX + Equinox，Transformer 策略-价值网络，PPO 自博弈）+ `strakam/generals-bots` dev 分支（JAX GPU 模拟器）。
+2. **BC**：在 AverageJoe 的同一个 Transformer 上做，权重直接作为 RL 起点。先用大数据预训练，再用 MeltedToast 数据微调。
+3. **RL**：从 BC 权重出发做 PPO 自博弈，可选对 BC 策略的 KL 约束（保留人类风格）。在小地图上与"从零开始"做对照实验，再决定正式训练方案。
+4. **后期调风格**：推理期动作屏蔽/规则兜底 → 从人类回放中盘局面出发的针对性训练 → 带约束的人类风格微调。
+
+## 决策记录
+
+| 日期 | 决策 | 原因 |
+|---|---|---|
+| 2026-12-02 | 不以 Zerov3 为主线，仅作参考 | CPU 模拟器（64 核 <1 万步/s），PPO 只训输出头，实测上限约前 25 |
+| 2026-12-02 | 以 AverageJoe + generals-bots(JAX) 为基础 | GPU 模拟器 >4000 万步/s，已被证明可到 Rk1 |
+| 2026-12-02 | 先 BC 后 RL | 有独家顶尖人类回放；BC 便宜；给出像人的起点。风险：可能困在人类局部最优，需对照实验 |
+| 2026-12-02 | BC 必须在 AJ 的 Transformer 上做 | 保证权重能直接接 RL |
+| 2026-12-02 | 风格调整放到最后 | 绕路/防守/timing 主要是实力，需主训练获得；风格可后期低成本调整 |
+| 2026-12-02 | 暂不申请学校算力 | 目前为个人兴趣项目 |
+| 2026-12-02 | 仓库只保留文档和数据，删除旧代码、下载脚本和报告 | 旧代码已被新框架取代；官方服务器回放已基本无法下载，下载脚本失去用途 |
+
+## 数据资产
+
+原始数据都在 `data/raw/`（不进 git）。
+
+> **这些数据无法再获取**：generals.io 服务器出现问题，绝大多数历史回放已经无法下载。`data/raw/` 必须在仓库之外另做备份（至少一份离线备份）。
+
+| 数据 | 位置 | 规模 | 格式/备注 |
+|---|---|---|---|
+| MeltedToast 1v1 回放（GOAT） | `data/raw/meltedtoast/replays/{replays_win,replays_lose}` | 6,574 局（胜 5,936 / 负 638），约 326 万步（双方合计） | generals.io 回放 JSON：`id, mapWidth, mapHeight, usernames, cities, cityArmies, generals, mountains, moves, ranking`；`moves` 为 dict（`index,start,end,is50,turn`）；无 `stars/afks/version`，星数在元数据里。`replays_win` 中有少量 `xxx(1).json` 重复文件 |
+| MeltedToast 元数据 | `data/raw/meltedtoast/metadata_MeltedToast.json` 等 | 26,955 条（2019-05 至 2024-07） | 含 type、turns、ranking（stars）。`newdata_`/`ranking_` 是筛选后的版本，`replays_MeltedToast.txt` 为回放 ID 列表 |
+| 旧回放大包 | `data/raw/archives/replays_old.rar` | 212,290 个 `.gioreplay`（压缩 1.05GB，解压约 9.4GB） | 官方原始压缩格式（LZString），来源和年代待核实。解压到 WSL 磁盘再处理 |
+| 顶尖玩家元数据 | `data/raw/archives/metadata.rar` | 解压约 51MB | MeltedToast、Mithraaaa、Sayaka、Spraget、zzd233、dEaTHo、Childish White、itsbehindyou 等的对局元数据 |
+| 公开数据集 | HF `strakammm/generals_io_replays`（未下载） | 18,803 局，至少一方 ≥70 星 | Parquet，Apache-2.0，旧优先级规则（作者称可泛化到新规则） |
+
+## 目录结构
+
+```
+RaoZero/
+├── README.md, AGENTS.md, CLAUDE.md, PROGRESS.md
+└── data/                 数据（不进 git）
+    └── raw/
+        ├── meltedtoast/  MeltedToast 回放与元数据
+        └── archives/     replays_old.rar、metadata.rar
+```
+
+- 2024 年的 sklearn 实验、回放下载脚本和早期报告均已删除（报告已由用户另行备份）。
+- `third_party/` 用来放外部仓库（不进 git）。Zerov3 需要参考时可重新克隆：`git clone --recurse-submodules https://github.com/strakam/Zerov3`（子模块锁定旧 API 提交 `3dfd9d6`，不要与新版 generals-bots 混用）。
+- 计划：`AverageJoe` 和 `generals-bots`（dev）也放在 `third_party/`。需要修改时 fork 到自己的 GitHub，再以子模块形式引入。
+- 运行约定：代码和文档放 D 盘（本仓库），在 WSL 里通过 `/mnt/d/Workspace/RaoZero` 运行；Python 虚拟环境和 JAX 编译缓存放在 WSL 自己的磁盘上；训练数据先转换成少量大文件再使用。
+
+## 关键数字（来自原作者）
+
+- **Average Joe（第二版）**：最终模型 4×H200 NVL × 7 天 = 672 GPU 小时；含全部实验约 3,550 GPU 小时；训练 2600 亿步；模型 15.4M 参数（depth 7、dim 448、8 heads、3×3 patch）；纯自博弈，奖励为稀疏 ±1。
+  - 超参：γ=1.0，GAE λ=0.9，clip 0.2，每次 1 epoch，512 环境 × 512 步，minibatch 1024，HL-Gauss 价值头（128 bins），只保留优势绝对值前 25% 的样本，EMA τ=0.999（部署用 EMA 权重），出生点距离课程学习。
+- **Zerov3（第一版）**：BC 3h H100 + 总计 36h H100；16,320 局约 900 万步；Elo：BC 1874，zero v3 2052，Human.exe 2018。
+- **云 GPU 参考价（2026 年 11 月）**：H100 按需中位价约 $3.9/h，H200 约 $4.6/h；spot 和小平台更便宜。
+
+## 参考资料
+
+- 博客（最重要）：https://kam.mff.cuni.cz/~straka/blog/generals.html
+- 第二版论文：https://arxiv.org/abs/2606.23348
+- 第一版论文：https://arxiv.org/abs/2507.06825
+- 代码：https://github.com/strakam/AverageJoe ，https://github.com/strakam/generals-bots ，https://github.com/strakam/Zerov3
+- 数据：https://huggingface.co/datasets/strakammm/generals_io_replays
+- 规则型 bot：https://github.com/EklipZgit/generals-bot （Human.exe）
+- 社区：generals.io Discord #botting
