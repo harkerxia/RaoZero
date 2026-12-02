@@ -71,7 +71,7 @@ RaoZero/
 - 2024 年的 sklearn 实验、回放下载脚本和早期报告均已删除（报告已由用户另行备份）。
 - `third_party/` 用来放外部仓库（不进 git）。Zerov3 需要参考时可重新克隆：`git clone --recurse-submodules https://github.com/strakam/Zerov3`（子模块锁定旧 API 提交 `3dfd9d6`，不要与新版 generals-bots 混用）。
 - 计划：`AverageJoe` 和 `generals-bots`（dev）也放在 `third_party/`。需要修改时 fork 到自己的 GitHub，再以子模块形式引入。
-- 运行约定：仓库放在 WSL 自己的磁盘上（`~/projects/RaoZero`），所有命令在 WSL 里执行；Windows 端通过 `\\wsl.localhost\<发行版>\home\<用户>\projects\RaoZero` 访问。Python 虚拟环境放在仓库外（如 `~/venvs/raozero`）。
+- 运行约定：仓库放在 Windows 的 `D:\Workspace\RaoZero`（Claude 只能访问这个位置），在 WSL 里通过 `/mnt/d/Workspace/RaoZero`（软链接 `~/RaoZero`）运行。Python 虚拟环境（`~/venvs/raozero`）、JAX 编译缓存、临时文件放在 WSL 自己的磁盘上；训练数据先转换成少量大文件再使用。
 
 ## 关键数字（来自原作者）
 

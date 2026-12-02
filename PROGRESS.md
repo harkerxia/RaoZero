@@ -17,7 +17,7 @@
 ## 下一步
 
 1. **WSL 环境**（用户在 WSL 中执行）
-   - 把仓库迁移到 WSL：`~/projects/RaoZero`。
+   - 仓库留在 D 盘，WSL 中建软链接 `~/RaoZero -> /mnt/d/Workspace/RaoZero`（Claude 无法访问 WSL 内部路径）。
    - 配置 `%UserProfile%\.wslconfig` 内存约 12GB，并设置 swap。
    - `nvidia-smi` 在 WSL 中可见 GPU。
    - Python 3.11 虚拟环境 + `jax[cuda12]`。
