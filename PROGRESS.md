@@ -17,6 +17,7 @@
 ## 下一步
 
 1. **WSL 环境**（用户在 WSL 中执行）
+   - 把仓库迁移到 WSL：`~/projects/RaoZero`。
    - 配置 `%UserProfile%\.wslconfig` 内存约 12GB，并设置 swap。
    - `nvidia-smi` 在 WSL 中可见 GPU。
    - Python 3.11 虚拟环境 + `jax[cuda12]`。
@@ -35,5 +36,4 @@
 
 ## 注意事项
 
-- `data/raw/` 中的回放已无法重新下载，必须另做备份。
 - 不要提交任何 generals.io `user_id`。自己的 ID 用环境变量传入（Zerov3 的 `utils/online.py` 里写死了原作者的默认 ID，参考时注意）。

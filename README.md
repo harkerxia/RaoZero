@@ -47,7 +47,7 @@
 
 原始数据都在 `data/raw/`（不进 git）。
 
-> **这些数据无法再获取**：generals.io 服务器出现问题，绝大多数历史回放已经无法下载。`data/raw/` 必须在仓库之外另做备份（至少一份离线备份）。
+> generals.io 服务器出现问题，绝大多数历史回放已经无法下载，这些数据基本是绝版的。
 
 | 数据 | 位置 | 规模 | 格式/备注 |
 |---|---|---|---|
@@ -71,7 +71,7 @@ RaoZero/
 - 2024 年的 sklearn 实验、回放下载脚本和早期报告均已删除（报告已由用户另行备份）。
 - `third_party/` 用来放外部仓库（不进 git）。Zerov3 需要参考时可重新克隆：`git clone --recurse-submodules https://github.com/strakam/Zerov3`（子模块锁定旧 API 提交 `3dfd9d6`，不要与新版 generals-bots 混用）。
 - 计划：`AverageJoe` 和 `generals-bots`（dev）也放在 `third_party/`。需要修改时 fork 到自己的 GitHub，再以子模块形式引入。
-- 运行约定：代码和文档放 D 盘（本仓库），在 WSL 里通过 `/mnt/d/Workspace/RaoZero` 运行；Python 虚拟环境和 JAX 编译缓存放在 WSL 自己的磁盘上；训练数据先转换成少量大文件再使用。
+- 运行约定：仓库放在 WSL 自己的磁盘上（`~/projects/RaoZero`），所有命令在 WSL 里执行；Windows 端通过 `\\wsl.localhost\<发行版>\home\<用户>\projects\RaoZero` 访问。Python 虚拟环境放在仓库外（如 `~/venvs/raozero`）。
 
 ## 关键数字（来自原作者）
 
