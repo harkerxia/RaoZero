@@ -22,7 +22,8 @@
 - 硬件：笔记本 RTX 5070 Ti Laptop（12GB VRAM，60–115W），16GB 内存，Windows 11 + WSL2。
 - 笔记本适合：BC、小地图/小模型 RL 实验、调试、上线推理（参考：AJ 在笔记本 CPU 上约 32ms/回合）。
 - 笔记本不适合：完整规模 RL（需租云 GPU）。
-- 训练环境统一用 WSL2 Ubuntu（JAX GPU 只支持 Linux/WSL；Triton 不支持原生 Windows）。
+- 开发与训练环境统一用 WSL2（发行版 `Ubuntu-26.04`），Claude Code 也在 WSL 里运行（JAX GPU 只支持 Linux/WSL；Triton 不支持原生 Windows）。
+- WSL 通过 Windows 的 NVIDIA 驱动使用显卡，不要在 WSL 里另装 Linux 版 NVIDIA 驱动。5070 Ti 是 Blackwell 架构（sm_120），需要 CUDA ≥12.8 的 JAX/PyTorch 版本。
 
 ## 技术路线（已定）
 
@@ -41,6 +42,7 @@
 | 2026-12-02 | BC 必须在 AJ 的 Transformer 上做 | 保证权重能直接接 RL |
 | 2026-12-02 | 风格调整放到最后 | 绕路/防守/timing 主要是实力，需主训练获得；风格可后期低成本调整 |
 | 2026-12-02 | 暂不申请学校算力 | 目前为个人兴趣项目 |
+| 2026-12-02 | 开发改用 WSL 里的 Claude Code，仓库放在 WSL 磁盘 `~/RaoZero` | 能直接使用 WSL 终端和 GPU；WSL 原生磁盘读写快 |
 | 2026-12-02 | 仓库只保留文档和数据，删除旧代码、下载脚本和报告 | 旧代码已被新框架取代；官方服务器回放已基本无法下载，下载脚本失去用途 |
 
 ## 数据资产
@@ -71,7 +73,7 @@ RaoZero/
 - 2024 年的 sklearn 实验、回放下载脚本和早期报告均已删除（报告已由用户另行备份）。
 - `third_party/` 用来放外部仓库（不进 git）。Zerov3 需要参考时可重新克隆：`git clone --recurse-submodules https://github.com/strakam/Zerov3`（子模块锁定旧 API 提交 `3dfd9d6`，不要与新版 generals-bots 混用）。
 - 计划：`AverageJoe` 和 `generals-bots`（dev）也放在 `third_party/`。需要修改时 fork 到自己的 GitHub，再以子模块形式引入。
-- 运行约定：仓库放在 Windows 的 `D:\Workspace\RaoZero`（Claude 只能访问这个位置），在 WSL 里通过 `/mnt/d/Workspace/RaoZero`（软链接 `~/RaoZero`）运行。Python 虚拟环境（`~/venvs/raozero`）、JAX 编译缓存、临时文件放在 WSL 自己的磁盘上；训练数据先转换成少量大文件再使用。
+- 运行约定：仓库放在 WSL 自己的磁盘上（`~/RaoZero`），Claude Code 和所有训练命令都在 WSL 里运行。Python 虚拟环境放在仓库外（如 `~/venvs/raozero`）；训练数据先转换成少量大文件再使用。
 
 ## 关键数字（来自原作者）
 

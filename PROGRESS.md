@@ -16,12 +16,12 @@
 
 ## 下一步
 
-1. **WSL 环境**（用户在 WSL 中执行）
-   - 仓库留在 D 盘，WSL 中建软链接 `~/RaoZero -> /mnt/d/Workspace/RaoZero`（Claude 无法访问 WSL 内部路径）。
-   - 配置 `%UserProfile%\.wslconfig` 内存约 12GB，并设置 swap。
-   - `nvidia-smi` 在 WSL 中可见 GPU。
-   - Python 3.11 虚拟环境 + `jax[cuda12]`。
-   - 验证：`python -c "import jax; print(jax.devices())"` 能看到 GPU。
+1. **WSL 环境**（在 WSL 里的 Claude Code 中完成）
+   - 仓库位于 WSL 磁盘 `~/RaoZero`，`data/raw/` 已复制过来。
+   - 配置 `%UserProfile%\.wslconfig`：内存约 12GB，并设置 swap（改完需在 PowerShell 执行 `wsl --shutdown`）。
+   - `nvidia-smi` 在 WSL 中能看到 GPU（用 Windows 驱动，不要在 WSL 里装 Linux 驱动）。
+   - Python ≥3.11 虚拟环境（`~/venvs/raozero`）+ 支持 Blackwell（sm_120，CUDA ≥12.8）的 JAX GPU 版。
+   - 验证：`python -c "import jax; print(jax.devices())"` 能看到 GPU，并跑一个小矩阵乘法确认能在 GPU 上计算。
 2. **拉取代码**：把 `AverageJoe` 和 `generals-bots`（dev 分支）克隆到 `RaoZero/third_party/` 下，执行 `pip install -e`。
    - 验证：用小配置（S）跑通几轮训练，记录每秒步数和显存占用。
 3. **数据管线**：把 MeltedToast 回放、公开数据集和自有回放转成统一格式。
