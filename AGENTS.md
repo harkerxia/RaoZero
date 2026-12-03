@@ -83,3 +83,4 @@ Never weaken or delete tests to make them pass. If still stuck after a few attem
 - Before starting work, read `README.md` (goals, decisions, data, references) and `PROGRESS.md` (current status, next steps).
 - `PROGRESS.md` is this project's progress file. Update it at milestones; record key decisions in `README.md`'s decision log.
 - Communicate with the user in Chinese.
+- Duplicates among the user's original project files may be deleted directly (the user keeps backups elsewhere). Verify they are duplicates first, and report what was deleted.

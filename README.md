@@ -5,7 +5,7 @@
 ## 目标
 
 - **最终目标**：训练出 generals.io 1v1 天梯 Rk1 的超人类 bot。
-- **参照**：Average Joe（strakam 第二版）峰值 121.9 星，同期其他玩家最高 107.9 星；最强两位人类约 106–109 星。
+- **参照**：Average Joe（strakam 第二版）峰值 121.9 星，同期其他玩家最高 107.9 星；最强两位人类约 106–109 星。作者博客称 AJ 现为天梯第二，已有后来者接近或超过，Rk1 的目标线会移动。
 - **里程碑**
   - M1：监督学习（BC）bot 上线，约 60 星，打法像人。
   - M2：BC + 强化学习自博弈，进入前 10 / 100 星以上。
@@ -24,12 +24,13 @@
 - 笔记本不适合：完整规模 RL（需租云 GPU）。
 - 开发与训练环境统一用 WSL2（发行版 `Ubuntu-26.04`），Claude Code 也在 WSL 里运行（JAX GPU 只支持 Linux/WSL；Triton 不支持原生 Windows）。
 - WSL 通过 Windows 的 NVIDIA 驱动使用显卡，不要在 WSL 里另装 Linux 版 NVIDIA 驱动。5070 Ti 是 Blackwell 架构（sm_120），需要 CUDA ≥12.8 的 JAX/PyTorch 版本。
+- 固定 `jax[cuda12]==0.9.2`：AverageJoe 用到的 `jax.device_put_replicated` 在 JAX 0.10 被删除。
 
 ## 技术路线（已定）
 
-1. **基础设施**：`strakam/AverageJoe`（JAX + Equinox，Transformer 策略-价值网络，PPO 自博弈）+ `strakam/generals-bots` dev 分支（JAX GPU 模拟器）。
-2. **BC**：在 AverageJoe 的同一个 Transformer 上做，权重直接作为 RL 起点。先用大数据预训练，再用 MeltedToast 数据微调。
-3. **RL**：从 BC 权重出发做 PPO 自博弈，可选对 BC 策略的 KL 约束（保留人类风格）。在小地图上与"从零开始"做对照实验，再决定正式训练方案。
+1. **基础设施**：`strakam/AverageJoe`（JAX + Equinox，Transformer 策略-价值网络，PPO 自博弈）+ `strakam/generals-bots` master 分支（JAX GPU 模拟器；`dev` 是 2025-01 的旧 numpy 版）。
+2. **BC**：在 AverageJoe 的同一个 Transformer 上做，权重直接作为 RL 起点。可单独作为阶段性成果。数据用法（只用 MeltedToast 胜局，或先用公开数据预训练）待定，见 `PROGRESS.md`。
+3. **RL**：从 BC 权重出发做 PPO 自博弈，可选对 BC 策略的 KL 约束（保留人类风格）。与"从零开始"做小规模对照实验，再决定正式训练方案（不能用 S 配置，见 `PROGRESS.md`）。
 4. **后期调风格**：推理期动作屏蔽/规则兜底 → 从人类回放中盘局面出发的针对性训练 → 带约束的人类风格微调。
 
 ## 决策记录
@@ -44,6 +45,14 @@
 | 2026-12-02 | 暂不申请学校算力 | 目前为个人兴趣项目 |
 | 2026-12-02 | 开发改用 WSL 里的 Claude Code，仓库放在 WSL 磁盘 `~/RaoZero` | 能直接使用 WSL 终端和 GPU；WSL 原生磁盘读写快 |
 | 2026-12-02 | 仓库只保留文档和数据，删除旧代码、下载脚本和报告 | 旧代码已被新框架取代；官方服务器回放已基本无法下载，下载脚本失去用途 |
+| 2026-12-02 | generals-bots 用 master（`954927f`）而非 dev；人类回放用 `9a9c1eb` 重放 | dev 是旧 numpy 版；master 已删除旧优先级规则，`9a9c1eb` 仍有 `legacy_move_priority` |
+| 2026-12-02 | 环境用 uv 管理的 Python 3.12，JAX 固定 0.9.2 | 系统 Python 为 3.14；AverageJoe 不兼容 JAX ≥0.10 |
+| 2026-12-02 | 先按传统规则，暂不开 general trade，以后加训 | 用户认为少见。它是模拟器开关，不改观测/动作形状；届时需让 AverageJoe 传入开关，并处理 `augment_obs` 的将军位置记忆 |
+| 2026-12-02 | MeltedToast 胜负以 `ranking[0]` 为准；投降局去掉败者停手后的尾巴 | 与 win/lose 文件夹全部一致；约 30% 局不以占领结束，推断多为投降 |
+| 2026-12-02 | BC 与 RL 用同一网络（`L_7d_gae90`：7×448，15.4M 参数），BC 也用 JAX | 权重经 AverageJoe 的 `init_checkpoint` 直接接 RL，已用小网络验证 |
+| 2026-12-02 | BC 中“不动”用固定槽位（格 0），走子损失只算可用方，胜负损失双方都算 | 合并所有槽位时 AJ 的 greedy 会漏掉约 1/3 的不动；只学 MeltedToast 一方会让价值头总猜赢 |
+| 2026-12-02 | BC 可单独作为阶段性成果，但保留接强化学习的可能：网络结构、特征、动作编号、权重格式都与 AverageJoe 一致 | BC 便宜、较像人；上限不一定高，能否省强化学习算力未验证 |
+| 2026-12-02 | 删除 `replays_old.rar`、`metadata.rar` 和四个 MeltedToast 附属文件（metadata、newdata、ranking、ID 列表）、5 个重复回放 | 用户决定：用不到，且用户另有备份，需要时再移回来 |
 
 ## 数据资产
 
@@ -53,26 +62,27 @@
 
 | 数据 | 位置 | 规模 | 格式/备注 |
 |---|---|---|---|
-| MeltedToast 1v1 回放（GOAT） | `data/raw/meltedtoast/replays/{replays_win,replays_lose}` | 6,574 局（胜 5,936 / 负 638），约 326 万步（双方合计） | generals.io 回放 JSON：`id, mapWidth, mapHeight, usernames, cities, cityArmies, generals, mountains, moves, ranking`；`moves` 为 dict（`index,start,end,is50,turn`）；无 `stars/afks/version`，星数在元数据里。`replays_win` 中有少量 `xxx(1).json` 重复文件 |
-| MeltedToast 元数据 | `data/raw/meltedtoast/metadata_MeltedToast.json` 等 | 26,955 条（2019-05 至 2024-07） | 含 type、turns、ranking（stars）。`newdata_`/`ranking_` 是筛选后的版本，`replays_MeltedToast.txt` 为回放 ID 列表 |
-| 旧回放大包 | `data/raw/archives/replays_old.rar` | 212,290 个 `.gioreplay`（压缩 1.05GB，解压约 9.4GB） | 官方原始压缩格式（LZString），来源和年代待核实。解压到 WSL 磁盘再处理 |
-| 顶尖玩家元数据 | `data/raw/archives/metadata.rar` | 解压约 51MB | MeltedToast、Mithraaaa、Sayaka、Spraget、zzd233、dEaTHo、Childish White、itsbehindyou 等的对局元数据 |
-| 公开数据集 | HF `strakammm/generals_io_replays`（未下载） | 18,803 局，至少一方 ≥70 星 | Parquet，Apache-2.0，旧优先级规则（作者称可泛化到新规则） |
+| MeltedToast 1v1 回放（GOAT） | `data/raw/meltedtoast/{replays_win,replays_lose}` | 6,569 局（胜 5,931 / 负 638），2020–2024 年，约 326 万步（双方合计，其中 MeltedToast 约 168 万） | generals.io 回放 JSON：`id, mapWidth, mapHeight, usernames, cities, cityArmies, generals, mountains, moves, ranking`；`moves` 为 dict（`index,start,end,is50,turn`）；无 `stars/afks/version`，也无日期；星数和日期在 `newdata_MeltedToast.json`（已删，用户有备份；要按星数或日期筛选时请用户加回）。优先级为旧的交替规则：全量旧规则重放 6,564/6,569 局通过（检查方式见 `raozero/convert.py`） |
+| 公开数据集 | `data/raw/hf/train.parquet`（HF `strakammm/generals_io_replays`） | 18,803 局，至少一方 ≥70 星 | Parquet，Apache-2.0，旧优先级规则（作者称可泛化到新规则）。旧规则重放 18,590 局通过。约 13% 的玩家方按名字疑似 bot（`Human.exe` 3,310 方等） |
+| 处理后数据 | `data/processed/{meltedtoast,hf}.npz` | 25,154 局 | 由 `python -m raozero.convert` 生成；含每方动作率、玩家名、星数，筛选在 `raozero/bc.py` 加载时做 |
 
 ## 目录结构
 
 ```
 RaoZero/
 ├── README.md, AGENTS.md, CLAUDE.md, PROGRESS.md
+├── raozero/              convert.py（数据转换与校验）、bc.py（监督学习）
+├── tests/                测试
 └── data/                 数据（不进 git）
     └── raw/
-        ├── meltedtoast/  MeltedToast 回放与元数据
-        └── archives/     replays_old.rar、metadata.rar
+        ├── meltedtoast/  MeltedToast 回放（win/lose）
+        └── hf/           公开数据集
 ```
 
 - 2024 年的 sklearn 实验、回放下载脚本和早期报告均已删除（报告已由用户另行备份）。
 - `third_party/` 用来放外部仓库（不进 git）。Zerov3 需要参考时可重新克隆：`git clone --recurse-submodules https://github.com/strakam/Zerov3`（子模块锁定旧 API 提交 `3dfd9d6`，不要与新版 generals-bots 混用）。
-- 计划：`AverageJoe` 和 `generals-bots`（dev）也放在 `third_party/`。需要修改时 fork 到自己的 GitHub，再以子模块形式引入。
+- `third_party/` 现有：`AverageJoe`（`5041e63`）、`generals-bots`（master `954927f`，已 `pip install -e`）、`generals-bots-legacy`（`9a9c1eb`，用于重放人类数据，由 `raozero/__init__.py` 指定）。两个模拟器互相独立、不含 git 历史；要查历史或换版本，从 GitHub 按提交号重新克隆。AverageJoe 仍保留 git。
+- `third_party/AverageJoe` 已直接修改 4 行（`main.py` 1 行、`train/ppo.py` 3 行）：把 `env.num_cities_range` / `eval_env.num_cities_range` 改为 `num_castles_range`（模拟器已改名；不改时正式的 L 配置会报错，S 配置的城市数量设置会静默失效）。重新下载原版后需再改。用户计划把修改后的 AverageJoe 存为私有仓库；它没有 LICENSE，公开发布前需问作者。
 - 运行约定：仓库放在 WSL 自己的磁盘上（`~/RaoZero`），Claude Code 和所有训练命令都在 WSL 里运行。Python 虚拟环境放在仓库外（如 `~/venvs/raozero`）；训练数据先转换成少量大文件再使用。
 
 ## 关键数字（来自原作者）
