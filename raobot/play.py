@@ -1,6 +1,6 @@
 """Play against a trained network in AverageJoe's window, under the old move priority the BC games used.
 
-Usage: python -m RaoZero.play checkpoints/bc_short/bc.eqx [--grid-size 20] [--player 0|1] [--speed 2]
+Usage: python -m raobot.play checkpoints/bc_short/bc.eqx [--grid-size 20] [--player 0|1] [--speed 2]
 """
 import os
 import sys
@@ -9,7 +9,7 @@ from pathlib import Path
 import jax
 import jax.numpy as jnp
 
-from RaoZero import ROOT, bc
+from raobot import ROOT, bc
 
 from evals import eval_human
 from evals.agent import Agent

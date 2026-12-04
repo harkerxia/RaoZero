@@ -1,9 +1,9 @@
 """Convert MeltedToast and HF replays to one .npz per source, replay-checked under the old rules.
 
-Usage: python -m RaoZero.convert [--workers 6] [--limit N]
+Usage: python -m raobot.convert [--workers 6] [--limit N]
 
 Per game: grid (24x24), winner, split, per-side activity, and one label per (tick, player).
-`sides` marks players we may learn from; activity filtering happens at load time (RaoZero.bc).
+`sides` marks players we may learn from; activity filtering happens at load time (raobot.bc).
 A label is AverageJoe's flat action index (encode_action); "no move" is PASS.
 Games that do not reproduce exactly are left out and listed in excluded.json.
 """
@@ -19,7 +19,7 @@ import multiprocessing as mp
 
 import numpy as np
 
-from RaoZero import ROOT
+from raobot import ROOT
 
 import replay_agreement as ra
 

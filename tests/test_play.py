@@ -1,10 +1,10 @@
-"""Rules of RaoZero.play.select on hand-made boards."""
+"""Rules of raobot.play.select on hand-made boards."""
 import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from RaoZero import bc
-from RaoZero.play import select
+from raobot import bc
+from raobot.play import select
 
 UP, DOWN, LEFT, RIGHT = range(4)
 

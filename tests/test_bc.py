@@ -1,4 +1,4 @@
-"""Needs data/processed (python -m RaoZero.convert). Run: python -m pytest tests"""
+"""Needs data/processed (python -m raobot.convert). Run: python -m pytest tests"""
 import equinox as eqx
 import jax
 import jax.numpy as jnp
@@ -6,7 +6,7 @@ import jax.random as jr
 import numpy as np
 import pytest
 
-from RaoZero import ROOT, bc
+from raobot import ROOT, bc
 
 import generals
 from generals.core import game

@@ -1,8 +1,8 @@
-# 数据与外部仓库（不进 git）
+# Data and upstream repositories (not in git)
 data/
 third_party/
 
-# 训练产物
+# Training outputs
 checkpoints/
 logs/
 wandb/
@@ -15,14 +15,14 @@ __pycache__/
 venv/
 .ipynb_checkpoints/
 
-# 密钥
+# Secrets
 .env
 .secrets/
 
-# 其他
+# Other
 node_modules/
 Thumbs.db
 .DS_Store
 
-# Claude Code 本机设置
+# Claude Code local settings
 .claude/

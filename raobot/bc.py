@@ -7,7 +7,7 @@ rotation/reflection. Writes next to --out:
   bc.state.eqx  full training state, for --resume
   bc.jsonl      log
 
-Usage: python -m RaoZero.bc --out checkpoints/bc.eqx [--init x.eqx] [--resume]
+Usage: python -m raobot.bc --out checkpoints/bc.eqx [--init x.eqx] [--resume]
 """
 import argparse
 import hashlib
@@ -24,7 +24,7 @@ import jax.random as jr
 import numpy as np
 import optax
 
-from RaoZero import ROOT
+from raobot import ROOT
 
 from config import Config
 from generals.core import game

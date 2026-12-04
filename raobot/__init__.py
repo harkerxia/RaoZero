@@ -1,4 +1,4 @@
-"""RaoZero code. Importing this package puts the upstream code on sys.path.
+"""raobot: the RaoZero project's code. Importing this package puts the upstream code on sys.path.
 
 Human replays use the old alternating move priority, so the simulator must be the
 `generals-bots-legacy` copy (9a9c1eb), not the installed master version.
