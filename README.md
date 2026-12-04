@@ -62,6 +62,7 @@
 | 2026-12-03 | 对弈窗口界面：去掉左下角状态栏；暂停时盘面中间显示灰框；1 倍速 = 每秒 2 步（同 generals.io）；窗口标题 generals.io | 用户要求。左下角与右上角的速度重复，右上角原来不随按键变化 |
 | 2026-12-03 | 对弈窗口加 R 键：放弃当前局、换新地图重开，不计入比分 | 用户要求。原来一局只能吃王或打满 2,048 步（约 17 分钟，算平局）才结束 |
 | 2026-12-03 | 对弈窗口暂停键从 P 改为 Esc | 用户要求 |
+| 2026-12-04 | 上线客户端 `raobot/online.py`：复用 generals-bots 的联网层，接上 AverageJoe 的输入和 `raobot.play.choose`；先上主站（用户决定，天梯上已有不少 bot）；uid 放在 git 忽略的 `.env` | 上游没有现成的在线程序；上游客户端把未知事件当成赢并退出，所以自己写了等待开局和对局循环 |
 | 2026-12-03 | 根目录加 `play.sh` 启动对弈：固定用正式权重，种子可选，不填就随机并打印 | 用户要求。窗口原来默认种子 42，每次打开的地图顺序都一样 |
 | 2026-12-03 | 对弈窗口关掉声音（`raobot/play.py` 设 `SDL_AUDIODRIVER=dummy`） | 窗口本来没有声音；pygame 初始化时去找 ALSA 声卡，WSL 里没有，打出 8 行 `ALSA lib … error` |
 | 2026-12-03 | 对弈窗口静音：`raobot/play.py` 关掉 XLA 的 C++ 诊断日志和 pygame 启动招呼；关窗口前先等 bot 的后台线程算完 | 用户要求。这些日志只关于驱动版本和编译优化，不影响结果；退出时约一半概率崩溃（段错误 / Aborted），发生在存日志之后 |
@@ -104,6 +105,8 @@ RaoZero/
   - 用户计划把修改后的 AverageJoe 存为私有仓库；它没有 LICENSE，公开发布前需问作者。
 - 运行约定：仓库放在 WSL 自己的磁盘上（`~/RaoZero`），Claude Code 和所有训练命令都在 WSL 里运行。Python 虚拟环境放在仓库外（如 `~/venvs/raozero`）；训练数据先转换成少量大文件再使用。
 - 和 bot 对弈：在 WSL 里运行 `~/RaoZero/play.sh`（或进入 `~/RaoZero` 后 `./play.sh`），用正式权重 `checkpoints/bc_long3/bc.eqx`。后面可以跟一个数字作种子，如 `./play.sh 7`；不填就随机选一个，开头打印 `Seed: …`，想重打同一组地图时把它填回去。同一个种子下第 1、2、3… 局（含按 R 换的图）的地图都一样。对局日志存在 `checkpoints/evals/eval_human_logs/`。
+- 上线测试：`~/RaoZero/online.sh [房间名] [局数]`，把 bot 放进主站私人房间 `https://generals.io/games/<房间名>`，每局结束自动回房间。房间名默认 `raozero`；不填局数就一直打，按 Ctrl+C 停。只填一个纯数字时当作局数：`./online.sh 5` 是在 raozero 打 5 局，`./online.sh test1 5` 是在 test1 打 5 局。
+- 上线（完整参数）：`python -m raobot.online --lobby <房间名>`（私人房间，打开打印出的链接即可对战或观战）或 `--1v1`（1v1 队列）；每局结束自动回到房间或队列，按 Ctrl+C 停，`--games N` 打满 N 局后停；`--server bot` 换到 bot 服务器，`--username` 先设用户名。uid 从环境变量 `GENERALS_USER_ID` 或根目录 `.env`（git 忽略）读取。每局日志存在 `checkpoints/online_logs/`，结果追加到其中的 `results.jsonl`。
 
 ## 关键数字（来自原作者）
 
