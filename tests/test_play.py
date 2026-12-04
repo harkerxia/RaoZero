@@ -79,5 +79,7 @@ def test_board_edges_do_not_wrap_around():
 def test_pass_rule():
     obs = board(own=(5, 5, 20))
     moves = {index(UP, 5, 5): 0.0, index(DOWN, 5, 5): -0.1}
-    assert pick(obs, moves | {8 * bc.GC: 5.0}) == 8 * bc.GC
-    assert pick(obs, moves | {8 * bc.GC: 0.5}) == index(UP, 5, 5)
+    assert pick(obs, moves | {8 * bc.GC: 5.0}) == 8 * bc.GC  # P(pass) 0.99
+    assert pick(obs, moves | {8 * bc.GC: 2.5}) == 8 * bc.GC  # 0.86
+    assert pick(obs, moves | {8 * bc.GC: 1.5}) == index(UP, 5, 5)  # 0.70: argmax passes, the rule moves
+    assert pick(obs, moves | {8 * bc.GC: 0.5}) == index(UP, 5, 5)  # 0.46

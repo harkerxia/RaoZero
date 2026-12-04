@@ -28,7 +28,8 @@ def choose(network, obs, mask, temporal):
 
 def select(logits, obs):
     """Move index: capture a visible enemy general when that works now; never hit a neutral castle that does not
-    fall; otherwise pass only when passing is more likely than all moves together, else the most likely move.
+    fall; otherwise pass only when P(pass) > 0.8 (user's choice: after the opening a pass is rarely right), else the
+    most likely move.
     Plain argmax passes far too often: PASS is one slot, while a change of army is spread over dozens."""
     army, own, opp = obs[0], obs[10], obs[11]
     general, castle = obs[6] * opp > 0, obs[7] * obs[9] > 0  # visible: enemy general, neutral castle
@@ -40,7 +41,7 @@ def select(logits, obs):
     moves = jnp.where(target(castle) & ~beats, -1e9, moves).reshape(-1)
     passes = logits[8 * bc.GC:]
     p_pass = jnp.exp(jax.nn.logsumexp(jax.nn.log_softmax(jnp.concatenate([moves, passes]))[8 * bc.GC:]))
-    index = jnp.where(p_pass > 0.5, 8 * bc.GC, moves.argmax())
+    index = jnp.where(p_pass > 0.8, 8 * bc.GC, moves.argmax())
     return jnp.where(capture.any(), jnp.where(capture, send, -1).argmax(), index)
 
 
