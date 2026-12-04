@@ -7,7 +7,7 @@ rotation/reflection. Writes next to --out:
   bc.state.eqx  full training state, for --resume
   bc.jsonl      log
 
-Usage: python -m raozero.bc --out checkpoints/bc.eqx [--init x.eqx] [--resume]
+Usage: python -m RaoZero.bc --out checkpoints/bc.eqx [--init x.eqx] [--resume]
 """
 import argparse
 import hashlib
@@ -24,7 +24,7 @@ import jax.random as jr
 import numpy as np
 import optax
 
-from raozero import ROOT
+from RaoZero import ROOT
 
 from config import Config
 from generals.core import game
@@ -277,6 +277,7 @@ def main():
     ap.add_argument("--envs", type=int, default=128)
     ap.add_argument("--chunk", type=int, default=32)
     ap.add_argument("--batch", type=int, default=512)
+    ap.add_argument("--vf-coef", type=float, default=0.5, help="weight of the value loss")
     ap.add_argument("--log-every", type=int, default=100)
     ap.add_argument("--val-every", type=int, default=2000, help="a multiple of --log-every")
     a = ap.parse_args()
@@ -284,6 +285,7 @@ def main():
         ap.error(f"{a.out} already has a training state; pass --resume or choose another --out")
     jax.config.update("jax_default_matmul_precision", "tensorfloat32")
     cfg = Config.from_yaml(str(CONFIG))
+    cfg.vf_coef = a.vf_coef
     net = build_network(cfg, jr.PRNGKey(0))
     if a.init:
         net = eqx.tree_deserialise_leaves(a.init, net)
