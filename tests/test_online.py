@@ -82,7 +82,13 @@ def test_action_reaches_the_server_as_the_same_move(d, delta, half):
     assert client._generate_action(None) is None
 
 
+def move_index(a):
+    return 8 * bc.GC if a[0] else (a[3] + 4 * a[4]) * bc.GC + a[1] * bc.PAD + a[2]
+
+
 def test_bot_picks_what_the_play_window_picks():
+    """Same move every tick, up to bf16 near-ties: the bot compiles the whole step as one function, so rounding
+    can differ from the separately compiled reference and swap two moves whose logits are almost equal."""
     bot = Bot(ROOT / "checkpoints/bc_long3/bc.eqx")
     full, small, labels = next(replays())
     state, memory = GeneralsIOstate(dict(usernames=["a", "b"], playerIndex=0, replay_id="x")), bot.init_memory(bc.PAD, bc.PAD)
@@ -92,7 +98,12 @@ def test_bot_picks_what_the_play_window_picks():
         obs = game.get_observation(full, 0)
         aug, memory = bot.augment(obs_to_array(obs), memory)
         mask = compute_valid_move_mask(obs.armies, obs.owned_cells, obs.mountains)
-        want = choose(bot.network, aug, mask, jnp.stack([memory.opponent_army_history, memory.opponent_land_history]))
-        np.testing.assert_array_equal(got, np.asarray(want), err_msg=f"tick {t}")
+        temporal = jnp.stack([memory.opponent_army_history, memory.opponent_land_history])
+        want = np.asarray(choose(bot.network, aug, mask, temporal))
+        if not np.array_equal(got, want):
+            assert not got[0] and not want[0], f"tick {t}: {got} vs {want}"  # a pass never comes from a tie
+            logits = np.asarray(bot.network._forward(aug, mask, temporal)[0], np.float32)
+            gap = abs(logits[move_index(got)] - logits[move_index(want)])
+            assert gap < 0.05, f"tick {t}: {got} vs {want}, logits {gap:.3f} apart"
         full, small = step(full, labels[t]), step(small, labels[t])
     assert len(bot.log) == TICKS and bot.log[-1]["raw_timestep"] == TICKS - 1
