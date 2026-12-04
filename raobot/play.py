@@ -1,10 +1,15 @@
 """Play against a trained network in AverageJoe's window, under the old move priority the BC games used.
 
-Usage: python -m raobot.play checkpoints/bc_short/bc.eqx [--grid-size 20] [--player 0|1] [--speed 2]
+Usage: python -m raobot.play checkpoints/bc_short/bc.eqx [--grid-size 20] [--player 0|1] [--speed 1]
 """
 import os
 import sys
 from pathlib import Path
+
+# Quiet console; must be set before jax / pygame load. Set them in the shell to override.
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")  # XLA's C++ diagnostics (driver version, kernel autotuning)
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")  # pygame's startup banner
+os.environ.setdefault("SDL_AUDIODRIVER", "dummy")  # the window has no sound; WSL has no ALSA card, so ALSA errors
 
 import jax
 import jax.numpy as jnp
