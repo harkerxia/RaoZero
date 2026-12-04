@@ -57,6 +57,7 @@
 | 2026-12-02 | 取消开局锁定 | MeltedToast 开局本来就是正常的 11–13 开（约 90%），让网络自己学 |
 | 2026-12-03 | 正式 BC 设置：1,024 局并行 × 每段 4 步，学习率 1e-4（8 遍）→ 3e-5（2 遍）→ 1e-5（2 遍），胜负权重 0.1 → 0.02 | 128 局并行、胜负权重 0.5 时胜负头过拟合；用户授权夜间自行决定。共 12 遍数据，走子验证 74.2%，胜负 78.6% |
 | 2026-12-03 | 推理时加两条规则：能吃看得见的王就吃；不撞兵力不够的中立塔（`raobot/play.py`） | 用户同意。网络在陌生局面偶尔不吃王、撞塔；规则不动权重，不影响接强化学习 |
+| 2026-12-03 | 对弈窗口按键：Z 分兵，↑ / ↓ 调速（改在 AverageJoe 的 `evals/eval_human.py`） | 用户习惯 generals.io 的 Z 分兵；原来的 `[` / `]` 调速在用户那里没反应 |
 
 ## 数据资产
 
@@ -86,7 +87,10 @@ RaoZero/
 - 2024 年的 sklearn 实验、回放下载脚本和早期报告均已删除（报告已由用户另行备份）。
 - `third_party/` 用来放外部仓库（不进 git）。Zerov3 需要参考时可重新克隆：`git clone --recurse-submodules https://github.com/strakam/Zerov3`（子模块锁定旧 API 提交 `3dfd9d6`，不要与新版 generals-bots 混用）。
 - `third_party/` 现有：`AverageJoe`（`5041e63`）、`generals-bots`（master `954927f`，已 `pip install -e`）、`generals-bots-legacy`（`9a9c1eb`，用于重放人类数据，由 `raobot/__init__.py` 指定）。两个模拟器互相独立、不含 git 历史；要查历史或换版本，从 GitHub 按提交号重新克隆。AverageJoe 仍保留 git。
-- `third_party/AverageJoe` 已直接修改 4 行（`main.py` 1 行、`train/ppo.py` 3 行）：把 `env.num_cities_range` / `eval_env.num_cities_range` 改为 `num_castles_range`（模拟器已改名；不改时正式的 L 配置会报错，S 配置的城市数量设置会静默失效）。重新下载原版后需再改。用户计划把修改后的 AverageJoe 存为私有仓库；它没有 LICENSE，公开发布前需问作者。
+- `third_party/AverageJoe` 已直接修改（重新下载原版后需再改）：
+  - `main.py` 1 行、`train/ppo.py` 3 行：把 `env.num_cities_range` / `eval_env.num_cities_range` 改为 `num_castles_range`（模拟器已改名；不改时正式的 L 配置会报错，S 配置的城市数量设置会静默失效）。
+  - `evals/eval_human.py`（人机对弈窗口）按键改为用户习惯：分兵从 Shift+WASD 改为 **Z**（按一下，选中格子的下一步只走一半兵，选中框变浅蓝、状态栏显示 `Half: on`；再按一下取消，走出一步或取消选中后自动复原）；调速从 `[` / `]` 改为 **↑ / ↓**（每按一次加倍 / 减半，0.5–16 步每秒）。
+  - 用户计划把修改后的 AverageJoe 存为私有仓库；它没有 LICENSE，公开发布前需问作者。
 - 运行约定：仓库放在 WSL 自己的磁盘上（`~/RaoZero`），Claude Code 和所有训练命令都在 WSL 里运行。Python 虚拟环境放在仓库外（如 `~/venvs/raozero`）；训练数据先转换成少量大文件再使用。
 
 ## 关键数字（来自原作者）
