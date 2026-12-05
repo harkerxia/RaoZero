@@ -118,7 +118,7 @@ RaoZero/
   - 用户计划把修改后的 AverageJoe 存为私有仓库；它没有 LICENSE，公开发布前需问作者。
 - 运行约定：仓库放在 WSL 自己的磁盘上（`~/RaoZero`），Claude Code 和所有训练命令都在 WSL 里运行。Python 虚拟环境放在仓库外（如 `~/venvs/raozero`）；训练数据先转换成少量大文件再使用。
 - 和 bot 对弈：在 WSL 里运行 `~/RaoZero/play.sh`（或进入 `~/RaoZero` 后 `./play.sh`），用正式权重 `checkpoints/bc_long3/bc.eqx`。后面可以跟一个数字作种子，如 `./play.sh 7`；不填就随机选一个，开头打印 `Seed: …`，想重打同一组地图时把它填回去。同一个种子下第 1、2、3… 局（含按 R 换的图）的地图都一样。对局日志存在 `checkpoints/evals/eval_human_logs/`。
-- 上线测试：`~/RaoZero/online.sh [房间名|--1v1] [局数]`，用 PPO 权重 `checkpoints/ppo1/best.eqx`。填房间名就进主站私人房间 `https://generals.io/games/<房间名>`，填 `--1v1` 就排 1v1 天梯；每局结束自动回房间或重新排队。房间名默认 `raozero`；不填局数就一直打，按 Ctrl+C 停（正在打的那局算输）。只填一个纯数字时当作局数：`./online.sh 5` 是在 raozero 打 5 局，`./online.sh test1 5` 是在 test1 打 5 局，`./online.sh --1v1 5` 是打 5 局天梯。账号 uid 在 `.env`（不进 git）。脚本默认不让 JAX 预占显存，bot 只用约 0.3GB。想用 BC 权重时直接运行 `python -m raobot.online --model checkpoints/bc_long3/bc.eqx ...`。
+- 上线测试：`~/RaoZero/online.sh [--bc] [房间名|--1v1] [局数]`，默认用 PPO 权重 `checkpoints/ppo1/best.eqx`，加 `--bc`（放在哪个位置都行）就改用 BC 权重 `checkpoints/bc_long3/bc.eqx`，如 `./online.sh --bc --1v1`。填房间名就进主站私人房间 `https://generals.io/games/<房间名>`，填 `--1v1` 就排 1v1 天梯；每局结束自动回房间或重新排队。房间名默认 `raozero`；不填局数就一直打，按 Ctrl+C 停（正在打的那局算输）。只填一个纯数字时当作局数：`./online.sh 5` 是在 raozero 打 5 局，`./online.sh test1 5` 是在 test1 打 5 局，`./online.sh --1v1 5` 是打 5 局天梯。账号 uid 在 `.env`（不进 git）。脚本默认不让 JAX 预占显存，bot 只用约 0.3GB。
 - 上线（完整参数）：`python -m raobot.online --lobby <房间名>`（私人房间，打开打印出的链接即可对战或观战）或 `--1v1`（1v1 队列）；每局结束自动回到房间或队列，按 Ctrl+C 停，`--games N` 打满 N 局后停；`--server bot` 换到 bot 服务器，`--username` 先设用户名。uid 从环境变量 `GENERALS_USER_ID` 或根目录 `.env`（git 忽略）读取。每局日志存在 `checkpoints/online_logs/`，结果追加到其中的 `results.jsonl`。
 
 ## 关键数字（来自原作者）
