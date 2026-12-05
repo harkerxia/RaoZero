@@ -5,7 +5,8 @@ The user id comes from GENERALS_USER_ID, or from a line GENERALS_USER_ID=... in 
 Usage:
   python -m raobot.online --lobby raozero-test     # private lobby: open the printed link to play or watch
   python -m raobot.online --1v1 --games 10         # 1v1 queue
-The bot rejoins after every game until --games is reached or Ctrl+C.
+The bot rejoins after every game until --games is reached or Ctrl+C. If the connection drops, it connects again and
+rejoins (a game cut off this way is logged as "disconnected"; the server counts it as lost).
   [--server main|bot] [--username NAME] [--model checkpoints/bc_long3/bc.eqx]
 """
 import os
@@ -22,7 +23,7 @@ from datetime import datetime
 import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
-from socketio.exceptions import TimeoutError
+from socketio.exceptions import ConnectionError, DisconnectedError, TimeoutError
 
 from raobot import ROOT, bc
 from raobot.play import choose
@@ -35,6 +36,13 @@ from networks import obs_to_array
 
 PAD = bc.PAD
 LOGS = ROOT / "checkpoints/online_logs"
+GAME_SILENCE_S = 10  # the server sends a game update every half second
+RETRY_S = 10
+
+
+class ConnectionLost(Exception):
+    """The socket dropped. socket.io reconnects by itself, but as a new session the server no longer counts as in the
+    game, lobby or queue, so the bot would wait for ever: start over with a new client instead."""
 
 
 def pad(obs):
@@ -98,11 +106,29 @@ class Bot:
 
 class Client(GeneralsIOClient):
     """The upstream client, with waits that resend force start every few seconds, and a game loop that ignores
-    events it does not know (upstream treats any unexpected event as a win and stops)."""
+    events it does not know (upstream treats any unexpected event as a win and stops). A dropped connection raises
+    ConnectionLost while waiting; in a game it ends the game as "disconnected"."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.session = self.sid
+
+    def check(self):
+        """Raise ConnectionLost if the socket dropped since connecting, even if socket.io has reconnected since."""
+        if not self.connected or not self.connected_event.is_set() or self.sid != self.session:
+            raise ConnectionLost
+
+    def close(self):
+        """Disconnect, or stop socket.io's reconnection attempts."""
+        if self.client:
+            self.client.shutdown()
+            self.client = None
+        self.connected = False
 
     def wait_for_start(self, resend=None):
         last = 0.0
         while True:
+            self.check()
             if resend and time.time() - last > 5:  # resending on every event got the account banned for spam
                 resend()
                 last = time.time()
@@ -110,6 +136,8 @@ class Client(GeneralsIOClient):
                 event, *data = self.receive(timeout=2)
             except TimeoutError:
                 continue
+            except DisconnectedError:
+                raise ConnectionLost
             if event == "game_start":
                 self._initialize_game(data)
                 return data[0]
@@ -121,7 +149,13 @@ class Client(GeneralsIOClient):
         self.agent.reset()
         print(f"Game started against {start['usernames'][1 - start['playerIndex']]}: {self.replay_url()}", flush=True)
         while True:
-            event, *data = self.receive()
+            try:
+                self.check()
+                event, *data = self.receive(timeout=GAME_SILENCE_S)
+            except (ConnectionLost, DisconnectedError, TimeoutError):
+                print(f"Connection lost during the game ({self.connected=}, {self.connected_event.is_set()=})",
+                      flush=True)
+                return "disconnected", start
             if event == "game_update":
                 self.game_state.update(data[0])
                 obs = self.game_state.get_observation()
@@ -183,23 +217,38 @@ def main():
                                                            .at[17, 19].set(2)), 0))
     print("done.", flush=True)
 
-    with Client(bot, user_id(), public_server=a.server == "main") as client:
-        if a.username:
-            client.register_agent(a.username)
-        if a.queue:
-            join = lambda: client.emit("join_1v1", (client.user_id, client.bot_key))
-            client.resend = None
-        else:
-            join = lambda: client.emit("join_private", (a.lobby, client.user_id, client.bot_key))
-            client._queue_id = a.lobby
-            client.resend = lambda: client.emit("set_force_start", (a.lobby, True))
-            print(f"Lobby: https://{'' if client.public_server else 'bot.'}generals.io/games/{a.lobby}", flush=True)
-        played = 0
-        while not a.games or played < a.games:
-            join()  # after a game too: back into the same lobby or queue
-            result, start = client.play()
-            save(bot, client, result, start, a.server)
-            played += 1
+    played, named = 0, False
+    while not a.games or played < a.games:  # one pass per connection
+        try:
+            client = Client(bot, user_id(), public_server=a.server == "main")
+        except ConnectionError as e:
+            print(f"Could not connect ({e}); retrying in {RETRY_S} s", flush=True)
+            time.sleep(RETRY_S)
+            continue
+        try:
+            if a.username and not named:
+                client.register_agent(a.username)
+                named = True
+            if a.queue:
+                join = lambda: client.emit("join_1v1", (client.user_id, client.bot_key))
+                client.resend = None
+            else:
+                join = lambda: client.emit("join_private", (a.lobby, client.user_id, client.bot_key))
+                client._queue_id = a.lobby
+                client.resend = lambda: client.emit("set_force_start", (a.lobby, True))
+                print(f"Lobby: https://{'' if client.public_server else 'bot.'}generals.io/games/{a.lobby}", flush=True)
+            while not a.games or played < a.games:
+                join()  # after a game too: back into the same lobby or queue
+                result, start = client.play()
+                save(bot, client, result, start, a.server)
+                played += 1
+                if result == "disconnected":
+                    raise ConnectionLost
+        except ConnectionLost:
+            print(f"Connection lost; reconnecting in {RETRY_S} s", flush=True)
+            time.sleep(RETRY_S)
+        finally:
+            client.close()
 
 
 if __name__ == "__main__":

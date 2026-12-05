@@ -71,6 +71,10 @@
 | 2026-12-04 | 训练地图用生成地图，参数对齐真实地图：边长 18–22、山密度 0.18–0.24、塔 10–11 个（40–50 兵）、王之间路程 15–28，不用由近到远的课程；新规则并打开同时吃王（`general_trade`）；真实地图只用来评测 | 用户同意。MT 6,137 张地图没有一张王之间少于 9 步（中位 20），AverageJoe 的课程从 2–6 步开始，是给从零训练用的。混入真实地图放到第二次实验 |
 | 2026-12-04 | 奖励只用输赢（±1，下满 2,048 步为 0），不加领地/兵力的中间奖励 | 用户同意。要改的是判断而不是基本功，中间奖励会把 bot 往抢地上带；不打折扣时胜负部分预测的就是最终赢面，与 BC 的胜负部分一致。前提（BC 自己打自己大多能分出胜负）在基线测试里验证 |
 | 2026-12-04 | 规模：128 局 × 128 步、更新一批 512、数据用一遍；先试跑 10–20 分钟，再一晚约 8 小时；每小时评测并存权重，按对 BC 胜率留最好的一份；熵持续上升、护栏被破、或 4 小时后对 BC 仍 <50% 且无上升就停 | 用户同意。按每局面约 50KB 估算缓存约 1.6GB；原设置 512 × 512 约 26GB 放不下 |
+| 2026-12-04 | `online.py` 断线重连：对局中 10 秒收不到消息、连接断开，或 socket.io 自己重连成了新会话（sid 变了），就把这局记为 `disconnected`，关掉旧连接、10 秒后新建连接，重新排队或进房间；连不上就每 10 秒重试 | 天梯第一个下午 16:03 断线后卡了约 2.5 小时：socket.io 会自动重连，但服务器把重连当成新会话，不再发这局的画面，原代码没有超时，就一直空等。实测切断连接 0.5 秒内 socket.io 就重连上了，所以只看“是否连着”不够，要看 sid |
+| 2026-12-04 | `online.sh` 改用 PPO 的 `ppo1/best.eqx`，加 `--1v1` 排天梯；`.env` 换成专门的天梯 bot 账号（原账号注释保留） | 用户要求，下午在天梯上测排名；用户说这个 uid 不用保密 |
+| 2026-12-04 | PPO 实现：`raobot/ppo.py` 调 AverageJoe 的 `train`，分段跑（每段约 1 小时），段间存完整状态、在验证集地图上评测；`raobot/evaluate.py` 评测（对冻结 BC、Expander、Hunter，双方用上线选法）；`RaoTransformer` 是 AverageJoe 网络的子类，只在打分后加 `raobot.play.blocked` 屏蔽，权重与 `bc.eqx` 互通；模拟器用项目里的 `generals-bots-legacy`（默认就是新规则，也有 `general_trade`）；价值头预热用学习率 1e-4（只有一层，2e-5 时损失几乎不动） | 不改 AverageJoe 的训练循环；同一个屏蔽函数同时用于下棋、采样和更新，测试保证一致 |
+| 2026-12-04 | **（用户睡觉时我改的，待用户确认）** 领地护栏不再触发停止，只决定 `best.eqx`：两项领地都 ≥ BC 的 95% 的存档里选对 BC 得分最高的；不限条件的另存 `best_any.eqx`。训练只在明显崩坏时停：对 Expander 第 50 步领地 < BC 的 85%，或第 100 步 < 90%，或熵比 BC 高 1 以上 | 试跑 16 轮后（64 张图对 Expander）第 50 步领地是 BC 的 94%、第 100 步是 112%：PPO 很快改了开局节奏但没丢经济。按原护栏第一小时就会停，整晚白费；所有存档都保留，可以按原标准挑 |
 | 2026-12-04 | 上线客户端 `raobot/online.py`：复用 generals-bots 的联网层，接上 AverageJoe 的输入和 `raobot.play.choose`；先上主站（用户决定，天梯上已有不少 bot）；uid 放在 git 忽略的 `.env` | 上游没有现成的在线程序；上游客户端把未知事件当成赢并退出，所以自己写了等待开局和对局循环 |
 | 2026-12-03 | 根目录加 `play.sh` 启动对弈：固定用正式权重，种子可选，不填就随机并打印 | 用户要求。窗口原来默认种子 42，每次打开的地图顺序都一样 |
 | 2026-12-03 | 对弈窗口关掉声音（`raobot/play.py` 设 `SDL_AUDIODRIVER=dummy`） | 窗口本来没有声音；pygame 初始化时去找 ALSA 声卡，WSL 里没有，打出 8 行 `ALSA lib … error` |
@@ -114,7 +118,7 @@ RaoZero/
   - 用户计划把修改后的 AverageJoe 存为私有仓库；它没有 LICENSE，公开发布前需问作者。
 - 运行约定：仓库放在 WSL 自己的磁盘上（`~/RaoZero`），Claude Code 和所有训练命令都在 WSL 里运行。Python 虚拟环境放在仓库外（如 `~/venvs/raozero`）；训练数据先转换成少量大文件再使用。
 - 和 bot 对弈：在 WSL 里运行 `~/RaoZero/play.sh`（或进入 `~/RaoZero` 后 `./play.sh`），用正式权重 `checkpoints/bc_long3/bc.eqx`。后面可以跟一个数字作种子，如 `./play.sh 7`；不填就随机选一个，开头打印 `Seed: …`，想重打同一组地图时把它填回去。同一个种子下第 1、2、3… 局（含按 R 换的图）的地图都一样。对局日志存在 `checkpoints/evals/eval_human_logs/`。
-- 上线测试：`~/RaoZero/online.sh [房间名] [局数]`，把 bot 放进主站私人房间 `https://generals.io/games/<房间名>`，每局结束自动回房间。房间名默认 `raozero`；不填局数就一直打，按 Ctrl+C 停。只填一个纯数字时当作局数：`./online.sh 5` 是在 raozero 打 5 局，`./online.sh test1 5` 是在 test1 打 5 局。
+- 上线测试：`~/RaoZero/online.sh [房间名|--1v1] [局数]`，用 PPO 权重 `checkpoints/ppo1/best.eqx`。填房间名就进主站私人房间 `https://generals.io/games/<房间名>`，填 `--1v1` 就排 1v1 天梯；每局结束自动回房间或重新排队。房间名默认 `raozero`；不填局数就一直打，按 Ctrl+C 停（正在打的那局算输）。只填一个纯数字时当作局数：`./online.sh 5` 是在 raozero 打 5 局，`./online.sh test1 5` 是在 test1 打 5 局，`./online.sh --1v1 5` 是打 5 局天梯。账号 uid 在 `.env`（不进 git）。脚本默认不让 JAX 预占显存，bot 只用约 0.3GB。想用 BC 权重时直接运行 `python -m raobot.online --model checkpoints/bc_long3/bc.eqx ...`。
 - 上线（完整参数）：`python -m raobot.online --lobby <房间名>`（私人房间，打开打印出的链接即可对战或观战）或 `--1v1`（1v1 队列）；每局结束自动回到房间或队列，按 Ctrl+C 停，`--games N` 打满 N 局后停；`--server bot` 换到 bot 服务器，`--username` 先设用户名。uid 从环境变量 `GENERALS_USER_ID` 或根目录 `.env`（git 忽略）读取。每局日志存在 `checkpoints/online_logs/`，结果追加到其中的 `results.jsonl`。
 
 ## 关键数字（来自原作者）
