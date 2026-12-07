@@ -37,6 +37,7 @@
 
 | 日期 | 决策 | 原因 |
 |---|---|---|
+| 2026-12-07 | 统一在 WSL 目录 `~/RaoZero` 开发、训练和运行；虚拟环境的 raozero、generals-bot 可编辑安装改指这里；删除从 Windows 复制带来的全部 `:Zone.Identifier` 文件 | 用户决定。原安装指向 Windows 副本，在其他目录启动时会加载那份代码，两份一旦不同步就会出现改了代码却没生效 |
 | 2026-12-07 | Git 只保存项目代码、测试、README/docs 与项目配置；整体忽略 third_party、external、数据/模型及本地凭据/协作记录 | 用户要求精简提交范围；修正尚未推送的重构提交，依赖、资料和本地记录仍保留在工作目录 |
 | 2026-12-06 | 联网入口、会话、协议和地图解析统一归入 raobot/remote；删除引擎 remote、旧联网示例与 egg-info | 用户要求明确联网归属；online.sh 用法保留，Python 入口改为 raobot.remote.online，不再维护上游兼容转接 |
 | 2026-12-06 | 删除 checkpoints 中的重构验证档案与现有 JAX 缓存，只保留 bc、ppo、logs | 用户要求继续精简；默认模型与对局日志已使用分类后的路径，PPO 缓存配置保留以便按需重新生成 |
@@ -151,7 +152,7 @@ RaoZero/
 
 ## 环境与上游重建
 
-训练与验证使用 Python 3.12、WSL2 / Linux，JAX 固定 0.9.2。Windows 目录可以通过 WSL 的 `/mnt/c/...` 执行，但训练数据/缓存密集任务仍建议放在 WSL 原生磁盘。
+训练与验证使用 Python 3.12、WSL2 / Linux，JAX 固定 0.9.2。开发、训练和运行统一在 WSL 原生目录 `~/RaoZero`，下面第 3 步的两个可编辑安装都从这里执行；不再使用 Windows 目录的副本。
 
 1. 恢复本地保存的 `third_party/generals-bot` 和 `external/patches`；这些内容不随仓库提交。引擎基于 `strakam/generals-bots` 的 `9a9c1eb`，但此工作区已将联网端迁入 raobot/remote，具体本地修改保存在补丁中。不要再安装另一份引擎覆盖它。
 2. AverageJoe 缺失时，克隆 `strakam/AverageJoe` 到 `third_party/AverageJoe`，checkout `5041e635dcf6c87b8b844cb2e244ad3e0abe40d7`，然后在该目录运行 `git apply ../../external/patches/averagejoe.patch`。已有修改后的副本不要重复应用 patch。

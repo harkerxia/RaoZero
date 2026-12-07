@@ -191,4 +191,4 @@ python -m pytest tests -q
 python -m unittest discover -s tests -p test_online_protocol.py -v
 ```
 
-这两个命令分别检查整体回归和轻量协议。历史验证范围及结果见 [实验记录](experiments.md#7-工程验证记录)。在不同工作区副本间切换时，应核对当前目录与虚拟环境绑定的源码路径；此前验证针对 Windows 工作区经 WSL 执行，另一个 `~/RaoZero` 副本未自动同步。
+这两个命令分别检查整体回归和轻量协议。历史验证范围及结果见 [实验记录](experiments.md#7-工程验证记录)。开发、训练和运行统一在 WSL 原生目录 `~/RaoZero`。虚拟环境 `~/venvs/raozero` 中 raozero 与 generals-bot 两个可编辑安装都指向这里（2026-12-07 起），从任意目录导入 `raobot`、`generals` 都会得到这份源码。
