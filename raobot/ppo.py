@@ -6,9 +6,9 @@ by score against BC is kept (best.eqx among checkpoints with land vs Expander at
 best_any.eqx among all). It stops before --until, on --iters, or on a collapse: land vs Expander below 85% (tick 50)
 or 90% (tick 100) of BC's, or the policy's entropy more than 1 above BC's.
 
-  python -m raobot.ppo --out checkpoints/ppo1 --until 13:00            # first run
-  python -m raobot.ppo --out checkpoints/ppo1 --until 20:00 --resume   # continue from checkpoints/ppo1/state.eqx
-  python -m raobot.ppo --out checkpoints/ppo_pilot --pilot             # a few iterations, small evals
+  python -m raobot.ppo --out checkpoints/ppo/ppo1 --until 13:00            # first run
+  python -m raobot.ppo --out checkpoints/ppo/ppo1 --until 20:00 --resume   # continue from checkpoints/ppo/ppo1/state.eqx
+  python -m raobot.ppo --out checkpoints/ppo/ppo_pilot --pilot             # a few iterations, small evals
 
 Writes in --out: state.eqx + state.json (to resume), ppo_<iters>.eqx and best.eqx (networks, loadable like bc.eqx),
 evals.jsonl, and the training log on stdout.
@@ -16,6 +16,10 @@ evals.jsonl, and the training log on stdout.
 import os
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
+
+from raobot.upstream import activate
+
+activate()
 
 import argparse
 import json
@@ -29,9 +33,10 @@ import jax.numpy as jnp
 import jax.random as jr
 import optax
 
-from raobot import ROOT, bc
+from raobot.settings import ROOT, CONFIG
 from raobot import evaluate
-from raobot.play import blocked
+from raobot.policy import blocked
+from raobot.rules import CURRENT
 
 from config import Config
 from generals.agents import ExpanderAgent, HunterAgent
@@ -74,7 +79,7 @@ CHUNK_OVERHEAD_S = 90
 
 
 def config(**over):
-    cfg = Config.from_yaml(str(bc.CONFIG))
+    cfg = Config.from_yaml(str(CONFIG))
     for k, v in {**SETTINGS, **over}.items():
         object.__setattr__(cfg, k, v)
     return cfg
@@ -87,7 +92,7 @@ def make_env(cfg):
         truncation=cfg.truncation, pool_size=cfg.pool_size, castle_val_range=(cfg.castle_val_min, cfg.castle_val_max),
         num_castles_range=(cfg.num_cities_min, cfg.num_cities_max),
         mountain_density_range=(cfg.mountain_density_min, cfg.mountain_density_max),
-        general_trade=True)  # generals.io's rule for two generals captured on the same tick
+        **CURRENT)  # generals.io's rule for two generals captured on the same tick
 
 
 WARMUP_LR = 1e-4  # the value head alone is one linear layer: at 2e-5 its loss barely moved in the pilot
@@ -147,7 +152,7 @@ def main():
         a.warmup_iters, a.iters, a.maps, a.ticks = 3, 11, 4, 200
 
     jax.config.update("jax_default_matmul_precision", "tensorfloat32")  # as AverageJoe's main
-    jax.config.update("jax_compilation_cache_dir", str(ROOT / "checkpoints/jax_cache"))
+    jax.config.update("jax_compilation_cache_dir", str(ROOT / "checkpoints/cache/jax"))
     jax.config.update("jax_persistent_cache_min_compile_time_secs", 2)
 
     a.out.mkdir(parents=True, exist_ok=True)

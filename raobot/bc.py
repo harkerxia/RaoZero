@@ -7,8 +7,12 @@ rotation/reflection. Writes next to --out:
   bc.state.eqx  full training state, for --resume
   bc.jsonl      log
 
-Usage: python -m raobot.bc --out checkpoints/bc.eqx [--init x.eqx] [--resume]
+Usage: python -m raobot.bc --out checkpoints/bc/bc_new/bc.eqx [--init x.eqx] [--resume]
 """
+from raobot.upstream import activate
+
+activate()
+
 import argparse
 import hashlib
 import json
@@ -24,7 +28,8 @@ import jax.random as jr
 import numpy as np
 import optax
 
-from raobot import ROOT
+from raobot.settings import ROOT, PAD, GC, CONFIG
+from raobot.rules import REPLAY
 
 from config import Config
 from generals.core import game
@@ -33,14 +38,11 @@ from networks import build_network, get_network_bundle, obs_to_array
 from networks.common import decode_action
 from train.ppo import make_value_loss_fn
 
-PAD = 24
-GC = PAD * PAD
 MIN_ACTIVE = 0.8      # share of ticks (after the opening, see convert.py) the learned side must move in
 MIN_OPP_ACTIVE = 0.5  # same for its opponent; drops games against players who walked away
 VAL_PERCENT = 5
 WARMUP = 640          # ticks replayed and thrown away first, so parallel games are at different stages
 PHASES = (("open", 0, 50), ("mid", 50, 200), ("late", 200, 10**6))  # validation report, in ticks
-CONFIG = ROOT / "third_party/AverageJoe/configs/custom/L_7d_gae90.yaml"
 BUNDLE = get_network_bundle("history_transformer")
 
 
@@ -121,7 +123,7 @@ def rollout(games, carry, key, steps):
         o, m, tmp, mem = jax.vmap(observe, (None, 0, 0))(state, jnp.arange(2), mem)
         lab = transform_label(games["labels"][games["offsets"][g] + t].astype(jnp.int32), games["size"][g], sym)
         won = jnp.where(jnp.arange(2) == games["winner"][g], 1.0, -1.0)
-        state, _ = game.step(state, jax.vmap(decode_action, (0, None))(lab, PAD), legacy_move_priority=True)
+        state, _ = game.step(state, jax.vmap(decode_action, (0, None))(lab, PAD), **REPLAY)
         t = t + 1
         done = t >= games["offsets"][g + 1] - games["offsets"][g]
         return (t, state, mem, done), (o, m, tmp, lab, won, games["use"][g])

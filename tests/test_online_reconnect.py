@@ -1,4 +1,4 @@
-"""raobot.online after a dropped connection: a game cut off ends as "disconnected", a drop while waiting raises
+"""raobot.remote.online after a dropped connection: a game cut off ends as "disconnected", a drop while waiting raises
 ConnectionLost, and the main loop connects again and keeps playing."""
 import sys
 import threading
@@ -6,8 +6,10 @@ import threading
 import pytest
 from socketio.exceptions import TimeoutError
 
-from raobot import online
-from raobot.online import Client, ConnectionLost
+from raobot.remote import online
+from raobot.remote import client as session
+from raobot.remote.protocol import Protocol
+from raobot.remote.online import Client, ConnectionLost
 
 
 class Socket:
@@ -38,7 +40,7 @@ def client(events=(), sid_now="a"):
 
 
 def test_silence_in_a_game_ends_it_as_disconnected(monkeypatch):
-    monkeypatch.setattr(online, "GAME_SILENCE_S", 0)
+    monkeypatch.setattr(session, "GAME_SILENCE_S", 0)
     assert client().play()[0] == "disconnected"
 
 
@@ -74,7 +76,7 @@ def test_main_connects_again_and_keeps_playing(monkeypatch):
     results = iter(["won", "disconnected", "lost"])
     made, saved = [], []
 
-    class Fake:
+    class Fake(Protocol):
         def __init__(self, *args, **kwargs):
             self.user_id, self.bot_key, self.closed = "u", "k", False
             made.append(self)

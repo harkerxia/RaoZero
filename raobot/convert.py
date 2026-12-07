@@ -1,6 +1,6 @@
 """Convert MeltedToast and HF replays to one .npz per source, replay-checked under the old rules.
 
-Usage: python -m raobot.convert [--workers 6] [--limit N]
+Usage: python -m raobot.convert [--source meltedtoast|hf] [--workers 6] [--limit N]
 
 Per game: grid (24x24), winner, split, per-side activity, and one label per (tick, player).
 `sides` marks players we may learn from; activity filtering happens at load time (raobot.bc).
@@ -12,6 +12,10 @@ import os
 os.environ.setdefault("JAX_PLATFORMS", "cpu")
 os.environ.setdefault("XLA_FLAGS", "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1")
 
+from raobot.upstream import activate
+
+activate()
+
 import argparse
 import hashlib
 import json
@@ -19,15 +23,12 @@ import multiprocessing as mp
 
 import numpy as np
 
-from raobot import ROOT
+from raobot.settings import ROOT, PAD, GC, OPENING
 
 import replay_agreement as ra
 
-PAD = 24
 ra.PAD = PAD  # upstream default is 23; AverageJoe pads to 24
-GC = PAD * PAD
 PASS = 8 * GC
-OPENING = 24  # ticks before this are normally spent waiting
 OUT = ROOT / "data/processed"
 
 
@@ -49,7 +50,7 @@ def load_meltedtoast():
 def load_hf():
     import pyarrow.parquet as pq
 
-    for d in pq.read_table(ROOT / "data/raw/hf/train.parquet").to_pylist():
+    for d in pq.read_table(ROOT / "external/data/hf/train.parquet").to_pylist():
         d["winner"] = None  # every game in this set ends by a capture
         d["sides"] = [True, True]
         yield d

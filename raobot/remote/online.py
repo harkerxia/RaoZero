@@ -1,13 +1,13 @@
-"""Play on generals.io with a trained network and the rules in raobot.play.
+"""Play on generals.io with a trained network and the rules in raobot.policy.
 
 The user id comes from GENERALS_USER_ID, or from a line GENERALS_USER_ID=... in .env at the repo root.
 
 Usage:
-  python -m raobot.online --lobby raozero-test     # private lobby: open the printed link to play or watch
-  python -m raobot.online --1v1 --games 10         # 1v1 queue
+  python -m raobot.remote.online --lobby raozero-test     # private lobby: open the printed link to play or watch
+  python -m raobot.remote.online --1v1 --games 10         # 1v1 queue
 The bot rejoins after every game until --games is reached or Ctrl+C. If the connection drops, it connects again and
 rejoins (a game cut off this way is logged as "disconnected"; the server counts it as lost).
-  [--server main|bot] [--username NAME] [--model checkpoints/bc_long3/bc.eqx]
+  [--server main|bot] [--username NAME] [--model checkpoints/ppo/ppo1/best.eqx | --bc]
 """
 import os
 
@@ -23,26 +23,22 @@ from datetime import datetime
 import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
-from socketio.exceptions import ConnectionError, DisconnectedError, TimeoutError
+from socketio.exceptions import ConnectionError
 
-from raobot import ROOT, bc
-from raobot.play import choose
+from raobot.settings import ROOT, PAD, CONFIG, DEFAULT_MODEL, BC_MODEL, DEFAULT_LOBBY, credential
+from raobot.upstream import activate
+
+activate()
+from raobot.policy import choose
+from raobot.remote.client import Client, ConnectionLost
 
 from evals.agent import Agent
 from generals.core import game
 from generals.core.action import compute_valid_move_mask
-from generals.remote.generalsio_client import GeneralsIOClient
 from networks import obs_to_array
 
-PAD = bc.PAD
-LOGS = ROOT / "checkpoints/online_logs"
-GAME_SILENCE_S = 10  # the server sends a game update every half second
+LOGS = ROOT / "checkpoints/logs/online"
 RETRY_S = 10
-
-
-class ConnectionLost(Exception):
-    """The socket dropped. socket.io reconnects by itself, but as a new session the server no longer counts as in the
-    game, lobby or queue, so the bot would wait for ever: start over with a new client instead."""
 
 
 def pad(obs):
@@ -74,7 +70,7 @@ class Bot:
     """Same per-tick steps as the play window: observation -> AverageJoe input with history -> choose."""
 
     def __init__(self, model):
-        agent = Agent.load(str(model), str(bc.CONFIG))
+        agent = Agent.load(str(model), str(CONFIG))
         self.network, self.augment, self.init_memory = agent.network, agent.augment_fn, agent.init_obs_state_fn
         self.step = eqx.filter_jit(self._step)
         self.reset()
@@ -104,76 +100,6 @@ class Bot:
         return action
 
 
-class Client(GeneralsIOClient):
-    """The upstream client, with waits that resend force start every few seconds, and a game loop that ignores
-    events it does not know (upstream treats any unexpected event as a win and stops). A dropped connection raises
-    ConnectionLost while waiting; in a game it ends the game as "disconnected"."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.session = self.sid
-
-    def check(self):
-        """Raise ConnectionLost if the socket dropped since connecting, even if socket.io has reconnected since."""
-        if not self.connected or not self.connected_event.is_set() or self.sid != self.session:
-            raise ConnectionLost
-
-    def close(self):
-        """Disconnect, or stop socket.io's reconnection attempts."""
-        if self.client:
-            self.client.shutdown()
-            self.client = None
-        self.connected = False
-
-    def wait_for_start(self, resend=None):
-        last = 0.0
-        while True:
-            self.check()
-            if resend and time.time() - last > 5:  # resending on every event got the account banned for spam
-                resend()
-                last = time.time()
-            try:
-                event, *data = self.receive(timeout=2)
-            except TimeoutError:
-                continue
-            except DisconnectedError:
-                raise ConnectionLost
-            if event == "game_start":
-                self._initialize_game(data)
-                return data[0]
-            print(f"[{event}] {str(data)[:300]}", flush=True)  # lobby updates and errors, to see who is there
-
-    def play(self):
-        """Play one game; returns (result, data of the start event)."""
-        start = self.wait_for_start(self.resend)
-        self.agent.reset()
-        print(f"Game started against {start['usernames'][1 - start['playerIndex']]}: {self.replay_url()}", flush=True)
-        while True:
-            try:
-                self.check()
-                event, *data = self.receive(timeout=GAME_SILENCE_S)
-            except (ConnectionLost, DisconnectedError, TimeoutError):
-                print(f"Connection lost during the game ({self.connected=}, {self.connected_event.is_set()=})",
-                      flush=True)
-                return "disconnected", start
-            if event == "game_update":
-                self.game_state.update(data[0])
-                obs = self.game_state.get_observation()
-                if max(obs.armies.shape) > PAD:  # the network only takes maps up to PAD x PAD
-                    print(f"Map {obs.armies.shape} is larger than {PAD}: leaving (counts as a loss)")
-                    self.emit("leave_game")
-                    return "left (map too large)", start
-                action = self._generate_action(obs)
-                if action:
-                    self.emit("attack", action)
-            elif event in ("game_won", "game_lost"):
-                self.emit("leave_game")
-                return event[5:], start
-
-    def replay_url(self):
-        return f"https://{'' if self.public_server else 'bot.'}generals.io/replays/{self.replay_id}"
-
-
 def save(bot, client, result, start, server):
     LOGS.mkdir(parents=True, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -190,27 +116,46 @@ def save(bot, client, result, start, server):
 
 
 def user_id():
-    if "GENERALS_USER_ID" not in os.environ and (ROOT / ".env").exists():
-        for line in (ROOT / ".env").read_text().splitlines():
-            key, _, value = line.partition("=")
-            if key.strip() == "GENERALS_USER_ID":
-                return value.strip()
-    if "GENERALS_USER_ID" not in os.environ:
-        raise SystemExit("Set GENERALS_USER_ID (or put GENERALS_USER_ID=... in .env)")
-    return os.environ["GENERALS_USER_ID"]
+    return credential("GENERALS_USER_ID")
 
 
-def main():
+def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    where = ap.add_mutually_exclusive_group(required=True)
+    ap.add_argument("target", nargs="?", help="private room or game count (legacy shell syntax)")
+    ap.add_argument("count", nargs="?", type=int, help="game count after a room")
+    where = ap.add_mutually_exclusive_group()
     where.add_argument("--lobby", help="private lobby id")
     where.add_argument("--1v1", dest="queue", action="store_true", help="1v1 queue")
     ap.add_argument("--server", choices=("main", "bot"), default="main", help="generals.io or bot.generals.io")
     ap.add_argument("--games", type=int, default=0, help="stop after this many games (default: keep playing until Ctrl+C)")
     ap.add_argument("--username", help="set the account's username first (bot server: must start with [Bot])")
-    ap.add_argument("--model", default=str(ROOT / "checkpoints/bc_long3/bc.eqx"))
-    a = ap.parse_args()
+    model = ap.add_mutually_exclusive_group()
+    model.add_argument("--model", default=str(DEFAULT_MODEL))
+    model.add_argument("--bc", action="store_true", help="use the frozen BC model")
+    a = ap.parse_intermixed_args(argv)
+    if a.target:
+        if a.target.isdecimal():
+            if a.count is not None:
+                ap.error("a game count cannot be followed by another count")
+            a.games = int(a.target)
+        else:
+            if a.lobby is not None or a.queue:
+                ap.error("a positional room cannot be combined with --lobby or --1v1")
+            a.lobby = a.target
+    if a.count is not None:
+        a.games = a.count
+    if a.games < 0:
+        ap.error("game count must be non-negative")
+    if not a.queue and a.lobby is None:
+        a.lobby = DEFAULT_LOBBY
+    if a.bc:
+        a.model = str(BC_MODEL)
 
+    return a
+
+
+def main():
+    a = parse_args()
     bot = Bot(a.model)
     print("Warming up JIT...", end=" ", flush=True)
     bot.act(game.get_observation(game.create_initial_state(jnp.full((18, 20), 0, jnp.int32).at[0, 0].set(1)
@@ -230,12 +175,11 @@ def main():
                 client.register_agent(a.username)
                 named = True
             if a.queue:
-                join = lambda: client.emit("join_1v1", (client.user_id, client.bot_key))
+                join = client.join_1v1_queue
                 client.resend = None
             else:
-                join = lambda: client.emit("join_private", (a.lobby, client.user_id, client.bot_key))
-                client._queue_id = a.lobby
-                client.resend = lambda: client.emit("set_force_start", (a.lobby, True))
+                join = lambda: client.join_private_lobby(a.lobby)
+                client.resend = lambda: client.force_start(a.lobby)
                 print(f"Lobby: https://{'' if client.public_server else 'bot.'}generals.io/games/{a.lobby}", flush=True)
             while not a.games or played < a.games:
                 join()  # after a game too: back into the same lobby or queue

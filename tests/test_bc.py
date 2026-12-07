@@ -1,4 +1,6 @@
 """Needs data/processed (python -m raobot.convert). Run: python -m pytest tests"""
+from pathlib import Path
+
 import equinox as eqx
 import jax
 import jax.numpy as jnp
@@ -7,6 +9,7 @@ import numpy as np
 import pytest
 
 from raobot import ROOT, bc
+from raobot.settings import ENGINE
 
 import generals
 from generals.core import game
@@ -22,8 +25,8 @@ def npz(name):
     return np.load(ROOT / f"data/processed/{name}.npz")
 
 
-def test_uses_legacy_simulator():
-    assert "generals-bots-legacy" in generals.__file__
+def test_uses_pinned_simulator():
+    assert Path(generals.__file__).resolve().parent == ENGINE / "generals"
 
 
 def test_ids_unique_and_split_disjoint():

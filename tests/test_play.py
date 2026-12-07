@@ -3,19 +3,19 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from raobot import bc
-from raobot.play import OPENING, select
+from raobot import settings
+from raobot.policy import OPENING, select
 
 UP, DOWN, LEFT, RIGHT = range(4)
 
 
 def index(direction, r, c, half=False):
-    return (direction + 4 * half) * bc.GC + r * bc.PAD + c
+    return (direction + 4 * half) * settings.GC + r * settings.PAD + c
 
 
 def board(**cells):
     """Observation with the given cells, each name=(r, c, army)."""
-    obs = np.zeros((38, bc.PAD, bc.PAD), np.float32)
+    obs = np.zeros((38, settings.PAD, settings.PAD), np.float32)
     for name, (r, c, army) in cells.items():
         obs[0, r, c] = army
         obs[10, r, c] = name == "own"
@@ -27,8 +27,8 @@ def board(**cells):
 
 
 def pick(obs, scores):
-    logits = np.full(9 * bc.GC, -1e9, np.float32)
-    logits[8 * bc.GC:] = -20
+    logits = np.full(9 * settings.GC, -1e9, np.float32)
+    logits[8 * settings.GC:] = -20
     for i, s in scores.items():
         logits[i] = s
     return int(select(jnp.asarray(logits), jnp.asarray(obs)))
@@ -38,7 +38,7 @@ def pick(obs, scores):
 def test_captures_general_in_every_direction(dr, dc, direction):
     obs = board(own=(5, 5, 20), general=(5 + dr, 5 + dc, 18))
     legal = {index(d, 5, 5): 5 for d in range(4) if d != direction}
-    assert pick(obs, legal | {index(direction, 5, 5): -10, 8 * bc.GC: 9}) == index(direction, 5, 5)
+    assert pick(obs, legal | {index(direction, 5, 5): -10, 8 * settings.GC: 9}) == index(direction, 5, 5)
 
 
 def test_general_needs_more_army_and_a_legal_move():
@@ -87,27 +87,27 @@ def after_opening(obs, tick=OPENING):
 
 def test_no_pass_after_the_opening():
     moves = {index(UP, 5, 5): 0.0, index(DOWN, 5, 5): -0.1}
-    pass_ = {8 * bc.GC: 5.0}  # P(pass) 0.99
-    assert pick(after_opening(board(own=(5, 5, 20)), OPENING - 1), moves | pass_) == 8 * bc.GC
+    pass_ = {8 * settings.GC: 5.0}  # P(pass) 0.99
+    assert pick(after_opening(board(own=(5, 5, 20)), OPENING - 1), moves | pass_) == 8 * settings.GC
     assert pick(after_opening(board(own=(5, 5, 20))), moves | pass_) == index(UP, 5, 5)
     assert pick(after_opening(board(own=(5, 5, 20)), 300), moves | pass_) == index(UP, 5, 5)
 
 
 def test_passes_when_no_move_is_left():
-    assert pick(after_opening(board(own=(5, 5, 1))), {8 * bc.GC: -1.0}) == 8 * bc.GC  # no legal move
+    assert pick(after_opening(board(own=(5, 5, 1))), {8 * settings.GC: -1.0}) == 8 * settings.GC  # no legal move
     obs = after_opening(board(own=(5, 5, 2), enemy=(4, 5, 1)))
-    assert pick(obs, {index(UP, 5, 5): 5, 8 * bc.GC: -1.0}) == 8 * bc.GC  # the only move is hopeless
+    assert pick(obs, {index(UP, 5, 5): 5, 8 * settings.GC: -1.0}) == 8 * settings.GC  # the only move is hopeless
 
 
 def test_board_edges_do_not_wrap_around():
-    obs = board(own=(0, 5, 50), general=(bc.PAD - 1, 5, 1))
+    obs = board(own=(0, 5, 50), general=(settings.PAD - 1, 5, 1))
     assert pick(obs, {index(DOWN, 0, 5): 3, index(RIGHT, 0, 5): 1}) == index(DOWN, 0, 5)
 
 
 def test_pass_rule():
     obs = board(own=(5, 5, 20))
     moves = {index(UP, 5, 5): 0.0, index(DOWN, 5, 5): -0.1}
-    assert pick(obs, moves | {8 * bc.GC: 5.0}) == 8 * bc.GC  # P(pass) 0.99
-    assert pick(obs, moves | {8 * bc.GC: 2.5}) == 8 * bc.GC  # 0.86
-    assert pick(obs, moves | {8 * bc.GC: 1.5}) == index(UP, 5, 5)  # 0.70: argmax passes, the rule moves
-    assert pick(obs, moves | {8 * bc.GC: 0.5}) == index(UP, 5, 5)  # 0.46
+    assert pick(obs, moves | {8 * settings.GC: 5.0}) == 8 * settings.GC  # P(pass) 0.99
+    assert pick(obs, moves | {8 * settings.GC: 2.5}) == 8 * settings.GC  # 0.86
+    assert pick(obs, moves | {8 * settings.GC: 1.5}) == index(UP, 5, 5)  # 0.70: argmax passes, the rule moves
+    assert pick(obs, moves | {8 * settings.GC: 0.5}) == index(UP, 5, 5)  # 0.46

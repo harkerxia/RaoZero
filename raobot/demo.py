@@ -1,11 +1,15 @@
 """Walk one real position from an online game log through the network, printing every step. For learning only:
 reads files, changes nothing.
 
-Usage: python -m raobot.demo [--log checkpoints/online_logs/game_....pkl] [--tick 240] [--model checkpoints/bc_long3/bc.eqx]
+Usage: python -m raobot.demo [--log checkpoints/logs/online/game_....pkl] [--tick 240] [--model checkpoints/bc/bc_long3/bc.eqx]
 """
 import os
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
+
+from raobot.upstream import activate
+
+activate()
 
 import argparse
 import pickle
@@ -16,14 +20,14 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from raobot import ROOT, bc
-from raobot.play import select
+from raobot.settings import ROOT, PAD, GC, CONFIG, BC_MODEL
+from raobot.policy import select
 
 from evals.agent import Agent
 from networks.common import decode_action, normalize_observations, prepare_action_mask
 from networks.transformer import _to_bf16
 
-PAD, M = bc.PAD, 3  # board padded to 24 x 24, cut into 3 x 3 patches
+M = 3  # board padded to 24 x 24, cut into 3 x 3 patches
 DIRS = ("上", "下", "左", "右")
 
 
@@ -81,16 +85,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--log", help="an online game log (default: the newest)")
     ap.add_argument("--tick", type=int, default=100)
-    ap.add_argument("--model", default=str(ROOT / "checkpoints/bc_long3/bc.eqx"))
+    ap.add_argument("--model", default=str(BC_MODEL))
     a = ap.parse_args()
-    log_path = Path(a.log) if a.log else max((ROOT / "checkpoints/online_logs").glob("game_*.pkl"))
+    log_path = Path(a.log) if a.log else max((ROOT / "checkpoints/logs/online").glob("game_*.pkl"))
     log = pickle.load(open(log_path, "rb"))
     t = min(a.tick, len(log) - 1)
     h, w = log[t]["map_size"]
 
     print("=" * 100)
     print("第 0 步：加载网络。.eqx 里只有数字，先按配置搭出空网络，再把数字填进去")
-    agent = Agent.load(a.model, str(bc.CONFIG))
+    agent = Agent.load(a.model, str(CONFIG))
     net = agent.network
     print(f"  共 {n_params(net):,} 个参数，分布：")
     print(f"    切块后的压缩矩阵（342 → 448）   {n_params(net.embedder):>12,}")
@@ -185,19 +189,19 @@ def main():
     print("=" * 100)
     print("第 8 步：打分 → 概率（softmax，和 scikit-learn 的 predict_proba 一样），取前 8 名")
     prob = np.asarray(jax.nn.softmax(ref))
-    p_pass = prob[8 * bc.GC:].sum()
-    for rank, i in enumerate(np.argsort(-prob[:8 * bc.GC])[:8]):
+    p_pass = prob[8 * GC:].sum()
+    for rank, i in enumerate(np.argsort(-prob[:8 * GC])[:8]):
         print(f"  {rank+1}. {prob[i]:6.1%}  {describe(i, aug)}")
     print(f"     {p_pass:6.1%}  不动（576 个槽位合计）")
-    print(f"  合法走法共 {int(legal[:8 * bc.GC].sum())} 种")
+    print(f"  合法走法共 {int(legal[:8 * GC].sum())} 种")
 
     choice = int(select(ref, jnp.asarray(aug)))
     acted = np.asarray(log[t]["action"])
     print(f"\n  加推理规则后的选择：{describe(choice, aug)}")
-    print(f"  bot 当时实际发出的：{'不动' if acted[0] else describe((acted[3] + 4 * acted[4]) * bc.GC + acted[1] * PAD + acted[2], aug)}")
+    print(f"  bot 当时实际发出的：{'不动' if acted[0] else describe((acted[3] + 4 * acted[4]) * GC + acted[1] * PAD + acted[2], aug)}")
 
     print("=" * 100)
-    top = int(np.argmax(prob[:8 * bc.GC]))
+    top = int(np.argmax(prob[:8 * GC]))
     _, r, c, _, _ = (int(v) for v in decode_action(jnp.int32(top), PAD))
     me = 3 + (r // M) * gp + c // M
     print(f"附：最后一层里，第 1 名走法所在的{token_name(me)}最参考谁（8 个注意力头平均）")

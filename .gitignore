@@ -1,28 +1,32 @@
-# Data and upstream repositories (not in git)
-data/
-third_party/
+# Local data, dependencies and outputs
+/data/
+/third_party/
+/external/
+/checkpoints/
+/logs/
+/wandb/
 
-# Training outputs
-checkpoints/
-logs/
-wandb/
-*.ckpt
+# Local configuration and agent notes
+.env*
+.secrets/
+/PROGRESS.md
+/AGENTS.md
+/CLAUDE.md
+/.claude/
+/.codex/
+/.agents/
 
-# Python
+# Generated files
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+.pytest_cache/
 .venv/
 venv/
+build/
+dist/
 .ipynb_checkpoints/
-
-# Secrets
-.env
-.secrets/
-
-# Other
 node_modules/
+*.ckpt
 Thumbs.db
 .DS_Store
-
-# Claude Code local settings
-.claude/

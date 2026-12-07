@@ -5,4 +5,5 @@ set -e
 cd "$(dirname "$0")"
 seed="${1:-$RANDOM}"
 echo "Seed: $seed"
-exec "$HOME/venvs/raozero/bin/python" -m raobot.play checkpoints/bc_long3/bc.eqx --seed "$seed"
+if [ $# -gt 0 ]; then shift; fi
+exec "${RAOZERO_PYTHON:-$HOME/venvs/raozero/bin/python}" -m raobot.play --seed "$seed" "$@"

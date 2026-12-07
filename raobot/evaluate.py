@@ -1,6 +1,6 @@
 """Games on the validation maps under the new rules (generals.io's, general trades on), for PPO checkpoints.
 
-Side A is under test, side B is the opponent: a network (choosing as online: raobot.play.select) or a rule bot from
+Side A is under test, side B is the opponent: a network (choosing as online: raobot.policy.select) or a rule bot from
 generals-bots. Every map is played twice, A as player 0 and as player 1. Stats are A's, counted while the game runs.
 
 Usage: python -m raobot.evaluate A.eqx [--vs B.eqx | --vs expander | --vs hunter] [--maps 64] [--ticks 1200]
@@ -8,6 +8,10 @@ Usage: python -m raobot.evaluate A.eqx [--vs B.eqx | --vs expander | --vs hunter
 import os
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
+
+from raobot.upstream import activate
+
+activate()
 
 import argparse
 import json
@@ -19,8 +23,10 @@ import jax.numpy as jnp
 import jax.random as jr
 import numpy as np
 
-from raobot import ROOT, bc
-from raobot.play import blocked, select
+from raobot.settings import PAD, CONFIG, BC_MODEL
+from raobot import bc
+from raobot.policy import blocked, select
+from raobot.rules import CURRENT
 
 from evals.agent import Agent
 from generals.agents import ExpanderAgent, HunterAgent
@@ -29,7 +35,7 @@ from generals.core.action import compute_valid_move_mask
 from networks import obs_to_array
 from networks.common import decode_action
 
-BC = ROOT / "checkpoints/bc_long3/bc.eqx"
+BC = BC_MODEL
 D = ((-1, 0), (1, 0), (0, -1), (0, 1))
 
 
@@ -60,7 +66,7 @@ def distances(grids):
 
 
 def load(path):
-    return Agent.load(str(path), str(bc.CONFIG))
+    return Agent.load(str(path), str(CONFIG))
 
 
 def _logits(net, aug, mask, temporal):
@@ -69,7 +75,7 @@ def _logits(net, aug, mask, temporal):
 
 def _act(side, aug, mask, temporal, obs, key):
     if isinstance(side, eqx.Module):
-        return decode_action(select(_logits(side, aug, mask, temporal), aug), bc.PAD)
+        return decode_action(select(_logits(side, aug, mask, temporal), aug), PAD)
     return side.act(obs, key)
 
 
@@ -132,7 +138,7 @@ def _play(a, b, ref, augment, init_memory, grids, dist, key, ticks):
                  land50=jnp.where(t == 50, land_a, s["land50"]), land100=jnp.where(t == 100, land_a, s["land100"]),
                  opp50=jnp.where(t == 50, land_b, s["opp50"]), opp100=jnp.where(t == 100, land_b, s["opp100"]),
                  end=s["end"])
-        states = jax.vmap(lambda st, ac: game.step(st, ac, general_trade=True)[0])(states, actions)
+        states = jax.vmap(lambda st, ac: game.step(st, ac, **CURRENT)[0])(states, actions)
         s["end"] = jnp.where(live.astype(bool) & (states.winner >= 0), t + 1.0, s["end"])
         prev = jnp.where(moved[:, None], jnp.stack([r, c, tr, tc], 1), prev)
         return (states, memory, prev, s), None
@@ -145,7 +151,7 @@ def _play(a, b, ref, augment, init_memory, grids, dist, key, ticks):
 def play(a, b, grids, ticks=1200, ref=None, seed=0):
     """a, b: networks or rule bots; ref: a network to measure KL(a || ref) on a's positions."""
     agent = load(BC)  # only for the observation memory functions, the same for every network
-    winner, seat, s = _play(a, b, ref, agent.augment_fn, agent.init_obs_state_fn(bc.PAD, bc.PAD),
+    winner, seat, s = _play(a, b, ref, agent.augment_fn, agent.init_obs_state_fn(PAD, PAD),
                             jnp.asarray(grids), distances(grids), jr.PRNGKey(seed), ticks)
     winner, seat = np.asarray(winner), np.asarray(seat)
     s = {k: np.asarray(v) for k, v in s.items()}

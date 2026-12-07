@@ -1,16 +1,16 @@
-"""raobot.online on recorded games: what generals.io would send, decoded and padded, must equal the padded
+"""raobot.remote.online on recorded games: what generals.io would send, decoded and padded, must equal the padded
 simulator observation the network was trained on; actions must map back to the same move."""
 import jax.numpy as jnp
 import numpy as np
 import pytest
 
 from raobot import ROOT, bc
-from raobot.online import Bot, Client, pad
-from raobot.play import choose
+from raobot.remote.online import Bot, Client, pad
+from raobot.policy import choose
 
 from generals.core import game
 from generals.core.action import compute_valid_move_mask
-from generals.remote.generalsio_state import GeneralsIOstate
+from raobot.remote.state import GeneralsIOstate
 from networks import obs_to_array
 from networks.common import decode_action
 
@@ -89,7 +89,7 @@ def move_index(a):
 def test_bot_picks_what_the_play_window_picks():
     """Same move every tick, up to bf16 near-ties: the bot compiles the whole step as one function, so rounding
     can differ from the separately compiled reference and swap two moves whose logits are almost equal."""
-    bot = Bot(ROOT / "checkpoints/bc_long3/bc.eqx")
+    bot = Bot(ROOT / "checkpoints/bc/bc_long3/bc.eqx")
     full, small, labels = next(replays())
     state, memory = GeneralsIOstate(dict(usernames=["a", "b"], playerIndex=0, replay_id="x")), bot.init_memory(bc.PAD, bc.PAD)
     for t in range(TICKS):

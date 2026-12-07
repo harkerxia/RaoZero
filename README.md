@@ -1,6 +1,6 @@
 # RaoZero
 
-训练 generals.io 1v1 超人类 bot 的个人项目。本文件记录稳定信息（目标、路线、决策、资料）。当前进度见 `PROGRESS.md`，协作规则见 `AGENTS.md`。
+训练 generals.io 1v1 超人类 bot 的个人项目。本文件记录稳定信息（目标、路线、决策、资料）。本地进度见 `PROGRESS.md`，协作规则见 `AGENTS.md`；这些本地文件不随 Git 提交。
 
 ## 目标
 
@@ -28,7 +28,7 @@
 
 ## 技术路线（已定）
 
-1. **基础设施**：`strakam/AverageJoe`（JAX + Equinox，Transformer 策略-价值网络，PPO 自博弈）+ `strakam/generals-bots` master 分支（JAX GPU 模拟器；`dev` 是 2025-01 的旧 numpy 版）。
+1. **基础设施**：`strakam/AverageJoe`（JAX + Equinox，Transformer 策略-价值网络，PPO 自博弈）+ 唯一受控引擎 `third_party/generals-bot`（原 legacy，基于 `9a9c1eb`，同时支持历史回放与当前规则）。AverageJoe 固定提交 `5041e635dcf6c87b8b844cb2e244ad3e0abe40d7`，本地修改保存在 `external/patches/averagejoe.patch`。
 2. **BC**：在 AverageJoe 的同一个 Transformer 上做，权重直接作为 RL 起点。可单独作为阶段性成果。先只用 MeltedToast 数据（胜负局都用）、正常地图、带战争迷雾；筛选规则见决策记录。公开数据暂不用。
 3. **RL**：从 BC 权重出发做 PPO 自博弈，可选对 BC 策略的 KL 约束（保留人类风格）。与"从零开始"做小规模对照实验，再决定正式训练方案（不能用 S 配置，见 `PROGRESS.md`）。
 4. **后期调风格**：推理期动作屏蔽/规则兜底 → 从人类回放中盘局面出发的针对性训练 → 带约束的人类风格微调。
@@ -37,6 +37,15 @@
 
 | 日期 | 决策 | 原因 |
 |---|---|---|
+| 2026-12-07 | Git 只保存项目代码、测试、README/docs 与项目配置；整体忽略 third_party、external、数据/模型及本地凭据/协作记录 | 用户要求精简提交范围；修正尚未推送的重构提交，依赖、资料和本地记录仍保留在工作目录 |
+| 2026-12-06 | 联网入口、会话、协议和地图解析统一归入 raobot/remote；删除引擎 remote、旧联网示例与 egg-info | 用户要求明确联网归属；online.sh 用法保留，Python 入口改为 raobot.remote.online，不再维护上游兼容转接 |
+| 2026-12-06 | 删除 checkpoints 中的重构验证档案与现有 JAX 缓存，只保留 bc、ppo、logs | 用户要求继续精简；默认模型与对局日志已使用分类后的路径，PPO 缓存配置保留以便按需重新生成 |
+| 2026-12-06 | checkpoints 按 bc、ppo、logs、archive、cache 分类；训练日志归回各实验，保留 JAX 缓存 | 便于查找模型与记录；同步默认权重和日志路径，不改变模型内容或训练设置 |
+| 2026-12-06 | 在 external/patches 保存 generals-remote.patch，以固定上游提交记录联网客户端差异 | 保存原版与当前启动方式、NBK 内容替换及配置方式、detectionKey 等协议变更；补丁配合本仓库 raobot 模块使用，不保存本地凭据 |
+| 2026-12-06 | HF 原始 Parquet 移至 external/data/hf；删除暂未使用的 HF processed 及排除清单 | 正式训练仍只用 MeltedToast；需要 HF 时用 convert --source hf 重新生成，外部数据继续不进 git |
+| 2026-12-06 | 精简根目录：删除缓存、egg-info、Python 版本提示、源码哈希锁和环境示例；保留公共上游加载，补丁归入 external/patches | 用户要求减少文件；依赖版本继续由 pyproject.toml 管理，账号字段说明并入 README；保留 .gitattributes 与协作规则，关闭 pytest 磁盘缓存 |
+| 2026-12-05 | 架构归统：删除 master 对照副本，将 legacy 改名 generals-bot；协议、会话、公共策略、设置、规则和上游加载各归一处 | 用户明确授权。保留模型/动作/特征兼容；试玩默认当前规则，可显式选择 replay。NBK 移至本地环境配置；引擎源码不再被 git 忽略，AverageJoe 本地改动保存为 patch |
+| 2026-12-05 | 两份 generals-bots 联网客户端按参考 `main.js` 补全全部 7 类带 detectionKey 的事件：显示名、FFA、1v1、2v2、随机 Big Team、指定 Big Team、私房；均传 None | 用户要求全部覆盖；新增多人排队接口只发请求，由调用方处理后续事件，当前模型/启动入口仍为 1v1。保留 `online.py` 的 allowBot=True；离线协议测试通过，未验证非空 detectionKey 或多人实战 |
 | 2026-12-02 | 不以 Zerov3 为主线，仅作参考 | CPU 模拟器（64 核 <1 万步/s），PPO 只训输出头，实测上限约前 25 |
 | 2026-12-02 | 以 AverageJoe + generals-bots(JAX) 为基础 | GPU 模拟器 >4000 万步/s，已被证明可到 Rk1 |
 | 2026-12-02 | 先 BC 后 RL | 有独家顶尖人类回放；BC 便宜；给出像人的起点。风险：可能困在人类局部最优，需对照实验 |
@@ -83,44 +92,113 @@
 
 ## 数据资产
 
-原始数据都在 `data/raw/`（不进 git）。
+正式使用的 MeltedToast 原始数据在 `data/raw/`，暂未使用的外部数据在 `external/data/`（均不进 git）。
 
 > generals.io 服务器出现问题，绝大多数历史回放已经无法下载，这些数据基本是绝版的。
 
 | 数据 | 位置 | 规模 | 格式/备注 |
 |---|---|---|---|
 | MeltedToast 1v1 回放（GOAT） | `data/raw/meltedtoast/{replays_win,replays_lose}` | 6,569 局（胜 5,931 / 负 638），2020–2024 年，约 326 万步（双方合计，其中 MeltedToast 约 168 万） | generals.io 回放 JSON：`id, mapWidth, mapHeight, usernames, cities, cityArmies, generals, mountains, moves, ranking`；`moves` 为 dict（`index,start,end,is50,turn`）；无 `stars/afks/version`，也无日期；星数和日期在 `newdata_MeltedToast.json`（已删，用户有备份；要按星数或日期筛选时请用户加回）。优先级为旧的交替规则：全量旧规则重放 6,564/6,569 局通过（检查方式见 `raobot/convert.py`） |
-| 公开数据集 | `data/raw/hf/train.parquet`（HF `strakammm/generals_io_replays`） | 18,803 局，至少一方 ≥70 星 | Parquet，Apache-2.0，旧优先级规则（作者称可泛化到新规则）。旧规则重放 18,590 局通过。约 13% 的玩家方按名字疑似 bot（`Human.exe` 3,310 方等） |
-| 处理后数据 | `data/processed/{meltedtoast,hf}.npz` | 25,154 局 | 由 `python -m raobot.convert` 生成；含每方动作率、玩家名、星数，筛选在 `raobot/bc.py` 加载时做 |
+| 公开数据集 | `external/data/hf/train.parquet`（HF `strakammm/generals_io_replays`） | 18,803 局，至少一方 ≥70 星 | Parquet，Apache-2.0，旧优先级规则（作者称可泛化到新规则）。历史转换有 18,590 局通过；processed 已删除，暂未用于正式训练。约 13% 的玩家方按名字疑似 bot（`Human.exe` 3,310 方等） |
+| 处理后数据 | `data/processed/meltedtoast.npz` | 6,564 局 | 由 `python -m raobot.convert --source meltedtoast` 生成；含每方动作率、玩家名、星数，筛选在 `raobot/bc.py` 加载时做 |
 
-## 目录结构
+需要重新启用 HF 时，在项目的 WSL Python 环境中运行 `python -m raobot.convert --source hf`，会从 `external/data/hf/train.parquet` 重建 `data/processed/hf.npz` 和 `hf_excluded.json`。不带 `--source` 会转换两个来源。现有 BC 测试中的 HF 数据校验仍需先重建该文件。
 
-```
+## 目录与职责
+
+```text
 RaoZero/
-├── README.md, AGENTS.md, CLAUDE.md, PROGRESS.md
-├── raobot/               convert.py（数据转换与校验）、bc.py（监督学习）、play.py（人机对弈）
-├── tests/                测试
-└── data/                 数据（不进 git）
-    └── raw/
-        ├── meltedtoast/  MeltedToast 回放（win/lose）
-        └── hf/           公开数据集
+├── raobot/
+│   ├── __init__.py       轻量包初始化，只暴露 ROOT
+│   ├── settings.py       模型尺寸、配置/权重路径、启动默认值、读取本地凭据
+│   ├── upstream.py       显式选择固定引擎与 AverageJoe
+│   ├── rules.py          REPLAY（历史规则）与 CURRENT（当前规则）
+│   ├── policy.py         共享 blocked / select / choose，不导入 GUI 或 BC 训练
+│   ├── remote/           联网端全部归项目所有
+│   │   ├── __init__.py   轻量包标记，不加载模型或连接服务器
+│   │   ├── online.py     模型适配、命令行、重连/重排和对局日志
+│   │   ├── client.py     会话接收循环、动作换算、断线检测
+│   │   ├── protocol.py   Socket.IO 参数定义与发送
+│   │   └── state.py      服务器地图增量解析，转换为引擎 Observation
+│   ├── play.py           本地人机窗口入口，显式传入模型、环境与日志目录
+│   ├── convert.py        回放校验和转换
+│   ├── bc.py             监督学习与数据重放
+│   ├── ppo.py            自博弈训练编排
+│   ├── evaluate.py       对战评测
+│   └── demo.py           从线上日志展示模型计算
+├── third_party/
+│   ├── generals-bot/     唯一引擎（原 legacy）；本地依赖，不随 Git 提交
+│   └── AverageJoe/       独立上游 checkout（不进根仓库 git）
+├── external/
+│   ├── data/             暂存外部数据（hf/train.parquet、ResBot.zip）
+│   ├── references/       外部参考资料（如协议参考 bot ZIP）
+│   └── patches/          AverageJoe 与 generals-bot 联网客户端的补丁
+├── pyproject.toml        已验证的直接依赖版本；gpu / dev 可选依赖
+├── tests/
+├── play.sh, online.sh    薄启动器，模型/模式参数由 Python 统一处理
+└── data/, checkpoints/   原始数据、处理数据、权重、缓存与日志（不进 git）
 ```
 
-- 2024 年的 sklearn 实验、回放下载脚本和早期报告均已删除（报告已由用户另行备份）。
-- `third_party/` 用来放外部仓库（不进 git）。Zerov3 需要参考时可重新克隆：`git clone --recurse-submodules https://github.com/strakam/Zerov3`（子模块锁定旧 API 提交 `3dfd9d6`，不要与新版 generals-bots 混用）。
-- `third_party/` 现有：`AverageJoe`（`5041e63`）、`generals-bots`（master `954927f`，已 `pip install -e`）、`generals-bots-legacy`（`9a9c1eb`，用于重放人类数据，由 `raobot/__init__.py` 指定）。两个模拟器互相独立、不含 git 历史；要查历史或换版本，从 GitHub 按提交号重新克隆。AverageJoe 仍保留 git。
-- `third_party/AverageJoe` 已直接修改（重新下载原版后需再改）：
-  - `main.py` 1 行、`train/ppo.py` 3 行：把 `env.num_cities_range` / `eval_env.num_cities_range` 改为 `num_castles_range`（模拟器已改名；不改时正式的 L 配置会报错，S 配置的城市数量设置会静默失效）。
-  - `evals/eval_human.py`（人机对弈窗口）按键改为用户习惯：分兵从 Shift+WASD 改为 **Z**（按一下，选中格子的下一步只走一半兵，选中框变浅蓝；再按一下取消，走出一步或取消选中后自动复原）；调速从 `[` / `]` 改为 **↑ / ↓**（每按一次加倍 / 减半，0.25–8 倍）。
-  - 同一文件的界面：1 倍速 = 每秒 2 步（同 generals.io，原来的 1 倍是每秒 1 步），`--speed` 默认 1；当前速度显示在右上角面板（原来固定不变）；删掉左下角的速度 / 走法队列 / 状态文字；暂停时盘面中间显示灰框 `PAUSED`；窗口标题改为 `generals.io`。
-  - 同一文件加 **R** 键：放弃当前局、换一张新地图重开，不计入比分，已走的部分照常存日志。窗口开头的按键说明顺序改为 Click、Space、W/A/S/D、Z、E、Q、R、Esc、↑ / ↓、V。
-  - 同一文件：暂停 / 继续从 P 改为 **Esc**，暂停灰框的提示改为 `Press Esc to continue`。
-  - 同一文件：关窗口时先等 bot 的后台线程算完再退出（原来约一半概率在退出时崩溃，日志已先存好，不丢数据）。
-  - 用户计划把修改后的 AverageJoe 存为私有仓库；它没有 LICENSE，公开发布前需问作者。
-- 运行约定：仓库放在 WSL 自己的磁盘上（`~/RaoZero`），Claude Code 和所有训练命令都在 WSL 里运行。Python 虚拟环境放在仓库外（如 `~/venvs/raozero`）；训练数据先转换成少量大文件再使用。
-- 和 bot 对弈：在 WSL 里运行 `~/RaoZero/play.sh`（或进入 `~/RaoZero` 后 `./play.sh`），用正式权重 `checkpoints/bc_long3/bc.eqx`。后面可以跟一个数字作种子，如 `./play.sh 7`；不填就随机选一个，开头打印 `Seed: …`，想重打同一组地图时把它填回去。同一个种子下第 1、2、3… 局（含按 R 换的图）的地图都一样。对局日志存在 `checkpoints/evals/eval_human_logs/`。
-- 上线测试：`~/RaoZero/online.sh [--bc] [房间名|--1v1] [局数]`，默认用 PPO 权重 `checkpoints/ppo1/best.eqx`，加 `--bc`（放在哪个位置都行）就改用 BC 权重 `checkpoints/bc_long3/bc.eqx`，如 `./online.sh --bc --1v1`。填房间名就进主站私人房间 `https://generals.io/games/<房间名>`，填 `--1v1` 就排 1v1 天梯；每局结束自动回房间或重新排队。房间名默认 `raozero`；不填局数就一直打，按 Ctrl+C 停（正在打的那局算输）。只填一个纯数字时当作局数：`./online.sh 5` 是在 raozero 打 5 局，`./online.sh test1 5` 是在 test1 打 5 局，`./online.sh --1v1 5` 是打 5 局天梯。账号 uid 在 `.env`（不进 git）。脚本默认不让 JAX 预占显存，bot 只用约 0.3GB。
-- 上线（完整参数）：`python -m raobot.online --lobby <房间名>`（私人房间，打开打印出的链接即可对战或观战）或 `--1v1`（1v1 队列）；每局结束自动回到房间或队列，按 Ctrl+C 停，`--games N` 打满 N 局后停；`--server bot` 换到 bot 服务器，`--username` 先设用户名。uid 从环境变量 `GENERALS_USER_ID` 或根目录 `.env`（git 忽略）读取。每局日志存在 `checkpoints/online_logs/`，结果追加到其中的 `results.jsonl`。
+- `RaoZero` 是项目名，`raobot` 是 Python 包；这些模块在同一个 Python 进程内协作，不是多个后台服务。官方 generals.io 负责匹配和真实对局结算。
+- 数据转换、BC、PPO、评测、试玩、上线全部使用 `generals-bot`。原 master 对照目录已删除。上游项目的正式名称/URL 仍为 `strakam/generals-bots`，本地目录名为 `generals-bot`，Python 导入名仍为 `generals`。
+- `import raobot` 不改变 sys.path、不加载 JAX。需要上游的模块显式调用 `upstream.activate()`；它只允许当前引擎与 AverageJoe，拒绝混用其他已导入的同名包。
+- BC 重放使用 REPLAY；PPO、正式对战评测和本地试玩默认 CURRENT（含 general_trade）。`play --rules replay` 可复现历史规则。训练仍随机采样，部署仍用 select；统一实现不改变这两者的用途差异。
+- 联网端集中在 `raobot/remote/`。地图解析已迁入 `remote/state.py`，保留上游 MIT 许可；仍复用引擎的 Observation、合法动作与特征计算，但不再导入 `generals.remote`。引擎的 remote、旧联网示例和 egg-info 已删除，未保留兼容转接。
+- 全部 7 类带 detectionKey 的事件集中在 `remote/protocol.py`，默认 None。FFA/2v2/Big Team 仅提供请求接口，当前模型、观测适配与 CLI 仍为 1v1。
+- 2024 年的旧实验、下载脚本和报告已删除；旧决策/进度记录中的目录名和操作描述仅作为历史，不代表当前架构。
+- `external/` 保存外部数据、参考资料与上游补丁；MeltedToast 转换读取根目录 `data/raw/`，HF 转换读取 `external/data/hf/`，处理结果统一输出到 `data/processed/`。整个 external、third_party、data 和 checkpoints 都由 Git 忽略，本地内容保留。
+- 根目录 `.env*`、PROGRESS.md、AGENTS.md、CLAUDE.md 及本地 agent 配置不提交；`.gitattributes`、`pyproject.toml`、README、docs、代码与测试继续由 Git 管理。停止跟踪不等于从历史提交中删除。
+
+## 环境与上游重建
+
+训练与验证使用 Python 3.12、WSL2 / Linux，JAX 固定 0.9.2。Windows 目录可以通过 WSL 的 `/mnt/c/...` 执行，但训练数据/缓存密集任务仍建议放在 WSL 原生磁盘。
+
+1. 恢复本地保存的 `third_party/generals-bot` 和 `external/patches`；这些内容不随仓库提交。引擎基于 `strakam/generals-bots` 的 `9a9c1eb`，但此工作区已将联网端迁入 raobot/remote，具体本地修改保存在补丁中。不要再安装另一份引擎覆盖它。
+2. AverageJoe 缺失时，克隆 `strakam/AverageJoe` 到 `third_party/AverageJoe`，checkout `5041e635dcf6c87b8b844cb2e244ad3e0abe40d7`，然后在该目录运行 `git apply ../../external/patches/averagejoe.patch`。已有修改后的副本不要重复应用 patch。
+3. 在项目根目录安装：
+
+```bash
+~/venvs/uvtool/bin/uv pip install --python ~/venvs/raozero/bin/python -e ".[gpu,dev]"
+~/venvs/uvtool/bin/uv pip install --python ~/venvs/raozero/bin/python --no-deps -e third_party/generals-bot
+python -m pytest tests -q
+```
+
+当前虚拟环境由 uv 管理且未安装 pip；上面的命令使用已有 `~/venvs/uvtool/bin/uv`。若环境自带 pip，也可用等价的 `python -m pip install`。CPU 环境使用 `.[dev]`，不装 gpu extra。虚拟环境可继续使用 `~/venvs/raozero`。上游来源通过这里的提交号和补丁记录；项目不再维护逐文件哈希锁。pytest 已关闭磁盘缓存，常规运行测试不会重新生成根目录 `.pytest_cache`；重新安装项目可能生成 egg-info，可按需清理。
+
+AverageJoe patch 包含原有 API 兼容、Z 分兵/方向键调速、Esc 暂停、R 重开、静音与退出修复；本次另外让 GUI 显式接收环境和日志目录，取消项目入口的运行时 monkey patch 和 chdir。
+
+## 启动与联网配置
+
+- 真实 `.env` 支持 `GENERALS_USER_ID`、`GENERALS_BOT_KEY`；环境变量优先。NBK 是后者的协议参数，不是账号 ID 或 detectionKey。新环境在项目根目录创建 `.env`，字段格式如下（仅占位，不填入文档中的真实凭据）：
+
+```dotenv
+GENERALS_USER_ID=replace_with_your_user_id
+GENERALS_BOT_KEY=replace_with_the_client_protocol_nbk
+```
+
+- `online.py` 和 `online.sh` 默认均使用 PPO `checkpoints/ppo/ppo1/best.eqx`，`--bc` 切换 BC；`play.py` 和 `play.sh` 默认均使用 BC `checkpoints/bc/bc_long3/bc.eqx`。显式 `--model`（线上）或模型位置参数（试玩）可以换权重。
+- `./online.sh [--bc] [房间名|--1v1] [局数]` 保留原用法，默认私房 raozero。`--bc` 可放在任意位置。也可使用完整 Python 选项，如 `./online.sh --server bot --lobby test --games 1`。
+- `./online.sh --1v1 5` 打 5 局天梯，`./online.sh --bc test1 5` 在 test1 用 BC 打 5 局，`./online.sh 5` 在 raozero 打 5 局。不填局数持续重排，Ctrl+C 停。默认 allowBot=True。
+- `./play.sh [seed] [其他试玩参数]`；不填种子时随机生成并打印。例：`./play.sh 7 --rules replay`。按键：Z 分兵、↑/↓ 调速、Esc 暂停、R 换图重开；1 倍速每秒 2 步。
+- 两个 Shell 脚本默认使用 `~/venvs/raozero/bin/python`，可用 `RAOZERO_PYTHON` 指定解释器；也可直接 `python -m raobot.remote.online` / `python -m raobot.play`。
+- 线上日志：`checkpoints/logs/online/`；试玩日志：`checkpoints/logs/play/`。窗口退出与重开都会保留日志。
+
+## 模型、日志与缓存
+
+```text
+checkpoints/
+├── bc/                  BC 实验：bc_short、bc_short2、bc_long、bc_long2、bc_long3
+├── ppo/                 PPO 实验：ppo_pilot、ppo1
+└── logs/
+│   ├── online/          线上对局日志及 results.jsonl
+│   └── play/            本地试玩对局日志
+```
+
+每次训练的权重、续训状态和评估记录保存在对应实验内。原先散落的 BC `.log` 已归入各自实验目录并命名为 `train.log`；PPO 的 `train.log`、`evals.jsonl` 保持随实验保存。
+
+重构验证档案与现有 `cache/` 已于 2026-12-06 按用户要求删除。PPO 的 `cache/jax/` 保存编译后的计算程序，用于减少重复编译时间；删除不影响权重、训练进度或数据。下次 PPO 运行时会重新编译并按缓存设置重新生成，因此首次运行会更慢。用途见 [JAX 官方说明](https://docs.jax.dev/en/latest/persistent_compilation_cache.html)。转换器另有 `data/processed/.jax_cache/` 缓存，与这里的 PPO 缓存分开。
+
+历史验证结果仍见进度与实验文档，其原始重构验证档案已删除；当前启动路径以本节和 `raobot/settings.py` 为准。
 
 ## 关键数字（来自原作者）
 

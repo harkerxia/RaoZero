@@ -7,7 +7,7 @@ import jax.random as jr
 import numpy as np
 
 from raobot import ROOT, bc
-from raobot.play import blocked, select
+from raobot.policy import blocked, select
 from raobot.ppo import RaoTransformer, config, optimizer
 
 from evals.agent import Agent
@@ -17,7 +17,7 @@ from networks import build_network, obs_to_array
 from networks.common import decode_action
 from networks.transformer import HistoryTransformer
 
-BC = ROOT / "checkpoints/bc_long3/bc.eqx"
+BC = ROOT / "checkpoints/bc/bc_long3/bc.eqx"
 
 
 def positions(ticks=range(0, 300, 10)):
